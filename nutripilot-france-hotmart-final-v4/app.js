@@ -1427,11 +1427,11 @@ window.addEventListener('beforeinstallprompt', (event) => {
 const kgFmt = (value) => fmt(value, Number.isInteger(Number(value)) ? 0 : 1);
 const onboardingSteps = [
   { key: 'name', title: 'Comment vous appelez-vous ?', sub: 'Votre programme sera fait pour vous, à votre nom.', type: 'text', placeholder: 'Votre prénom' },
-  { key: 'goal', when: (d) => !['lose', 'menopause'].includes(d.track), title: 'Quel est votre objectif principal ?', sub: 'Votre programme sera construit autour de cette réponse.', type: 'options', opts: (d) => d.track === 'muscle' ? [['gain', 'Prendre du muscle', 'Gagner en force et en volume'], ['lose', 'Perdre du gras et me tonifier', 'Un corps plus sec et dessiné'], ['maintain', 'Me sculpter sans changer de poids', 'Recomposition corporelle']] : [['lose', 'Perdre du poids', 'Durablement, sans régime extrême'], ['maintain', 'Stabiliser mon poids', 'Mieux manger sans y penser'], ['gain', 'Prendre du poids', 'Avec une progression contrôlée']] },
-  { key: 'motivation', title: 'Qu’est-ce qui compte le plus pour vous ?', sub: 'C’est ce que nous vous rappellerons les jours difficiles.', type: 'options', opts: [['confidence', 'Me sentir bien dans mon corps', 'Retrouver confiance en moi'], ['clothes', 'Rentrer à nouveau dans mes vêtements', 'Sans avoir à tout racheter'], ['energy', 'Avoir plus d’énergie', 'Fini les coups de fatigue'], ['health', 'Prendre soin de ma santé', 'Pour aujourd’hui et pour demain']] },
-  { key: 'sex', when: (d) => d.track !== 'menopause', title: 'Vous êtes…', sub: 'Vos besoins énergétiques en dépendent.', type: 'options', opts: [['female', 'Une femme', ''], ['male', 'Un homme', ''], ['other', 'Je préfère ne pas répondre', 'Estimation intermédiaire']] },
+  { key: 'goal', title: 'Quel est votre objectif principal ?', sub: 'Votre programme sera construit autour de cette réponse.', type: 'options', opts: [['lose', 'Perdre du poids', 'Durablement, sans régime extrême'], ['gain', 'Prendre du muscle', 'Gagner en force et en volume'], ['maintain', 'Me sculpter sans changer de poids', 'Recomposition corporelle']] },
+  { key: 'motivation', when: () => false, title: 'Qu’est-ce qui compte le plus pour vous ?', sub: 'C’est ce que nous vous rappellerons les jours difficiles.', type: 'options', opts: [['confidence', 'Me sentir bien dans mon corps', 'Retrouver confiance en moi'], ['clothes', 'Rentrer à nouveau dans mes vêtements', 'Sans avoir à tout racheter'], ['energy', 'Avoir plus d’énergie', 'Fini les coups de fatigue'], ['health', 'Prendre soin de ma santé', 'Pour aujourd’hui et pour demain']] },
+  { key: 'sex', title: 'Vous êtes…', sub: 'Vos besoins énergétiques en dépendent.', type: 'options', opts: [['female', 'Une femme', ''], ['male', 'Un homme', ''], ['other', 'Je préfère ne pas répondre', 'Estimation intermédiaire']] },
   { key: 'age', title: 'Quel âge avez-vous ?', sub: 'Le métabolisme évolue avec l’âge : votre plan en tient compte.', type: 'number', min: 18, max: 90, unit: 'ans' },
-  { key: 'menopause', when: (d) => d.track === 'menopause', title: 'Êtes-vous concernée par la ménopause ?', sub: 'Les changements hormonaux modifient le stockage des graisses : votre programme et vos guides s’y adaptent.', type: 'options', opts: [['peri', 'Oui, ça commence', 'Préménopause : cycles irréguliers, premiers symptômes'], ['post', 'Oui, je suis ménopausée', 'Depuis plus d’un an sans règles'], ['unsure', 'Je ne sais pas', 'Nous vous expliquons tout dans les guides'], ['no', 'Non, pas encore', '']] },
+  { key: 'menopause', when: (d) => d.sex === 'female' && Number(d.age) >= 38, title: 'Êtes-vous concernée par la ménopause ?', sub: 'Les changements hormonaux modifient le stockage des graisses : votre programme et vos guides s’y adaptent.', type: 'options', opts: [['peri', 'Oui, ça commence', 'Préménopause : cycles irréguliers, premiers symptômes'], ['post', 'Oui, je suis ménopausée', 'Depuis plus d’un an sans règles'], ['unsure', 'Je ne sais pas', 'Nous vous expliquons tout dans les guides'], ['no', 'Non, pas encore', '']] },
   { key: 'height', title: 'Quelle est votre taille ?', sub: 'En centimètres.', type: 'number', min: 130, max: 220, unit: 'cm' },
   { key: 'weight', title: 'Quel est votre poids actuel ?', sub: 'C’est votre point de départ. Personne d’autre ne le voit.', type: 'number', min: 35, max: 250, step: 0.1, unit: 'kg' },
   { key: 'target', when: (d) => d.goal !== 'maintain', title: 'Quel poids aimeriez-vous atteindre ?', sub: 'Choisissez un objectif qui vous ferait vraiment plaisir.', type: 'number', min: 35, max: 250, step: 0.1, unit: 'kg' },
@@ -1440,13 +1440,16 @@ const onboardingSteps = [
     title: (d) => d.goal === 'lose' ? (d.name ? L('{name}, perdre {kg} kg est un objectif atteignable.', { name: d.name, kg: kgFmt(Math.abs(Number(d.weight) - Number(d.target))) }) : L('Perdre {kg} kg : c’est un objectif atteignable.', { kg: kgFmt(Math.abs(Number(d.weight) - Number(d.target))) })) : L(d.goal === 'gain' ? 'Prendre du muscle, ça se construit repas après repas.' : 'Votre objectif est noté.'),
     sub: (d) => L(d.goal === 'gain' ? 'NutriPilot ajuste vos calories et vos protéines à votre entraînement pour progresser sans prendre de gras inutile.' : 'NutriPilot ne vous demandera pas de tout supprimer. Il calcule un rythme qui respecte votre énergie, votre vie sociale et le plaisir de manger, puis vous guide repas après repas.'),
   },
-  { key: 'event', title: 'Avez-vous une date en tête ?', sub: 'Un objectif daté aide à garder le cap.', type: 'options', opts: [['holidays', 'Les prochaines vacances', 'Me sentir bien à la plage'], ['event', 'Un événement important', 'Mariage, anniversaire, soirée…'], ['season', 'La nouvelle saison', 'Repartir sur de bonnes bases'], ['none', 'Pas de date précise', 'Je veux surtout que ça dure']] },
+  { key: 'targetDate', when: (d) => d.goal !== 'maintain' && Number(d.target) !== Number(d.weight), title: 'Pour quand voulez-vous atteindre votre objectif ?', sub: 'Choisissez une date : calories, protéines et rythme seront calculés pour y arriver.', type: 'date', optional: true, skipLabel: 'Pas de date, à mon rythme' },
+  { key: 'info-date', type: 'info', icon: '◎', when: (d) => !!d.targetDate && !!dateRate(d),
+    title: (d) => L('Objectif {kg} kg le {date}.', { kg: kgFmt(Number(d.target)), date: new Date(`${d.targetDate}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) }),
+    sub: (d) => { const r = dateRate(d); return r.capped ? L('Pour protéger votre santé, le rythme maximal est de {rate} kg par semaine : vous y arriverez vers le {date}. Votre plan est calculé sur ce rythme.', { rate: fmt(r.rate, 2), date: r.end.toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) }) : L('Votre plan est calculé pour {rate} kg par semaine : calories, protéines et repas sont ajustés à cette date.', { rate: fmt(r.rate, 2) }); } },
   { key: 'activity', title: 'À quoi ressemble votre semaine ?', sub: 'Choisissez l’option la plus proche de votre quotidien.', type: 'options', opts: [[1.2, 'Plutôt assise', 'Bureau, voiture, peu de sport'], [1.375, 'Un peu active', '1 à 3 séances ou longues marches'], [1.55, 'Active', '3 à 5 séances par semaine'], [1.725, 'Très active', 'Sport ou métier physique au quotidien']] },
-  { key: 'speed', when: (d) => d.goal === 'lose', title: 'À quel rythme voulez-vous avancer ?', sub: 'Un rythme durable évite l’effet yo-yo.', type: 'options', opts: [[0.2, 'Tranquille', '≈ 0,2 kg / semaine · très facile à tenir'], [0.35, 'Régulier', '≈ 0,35 kg / semaine · recommandé'], [0.5, 'Soutenu', '≈ 0,5 kg / semaine · plus exigeant']] },
+  { key: 'speed', when: (d) => d.goal === 'lose' && !d.targetDate, title: 'À quel rythme voulez-vous avancer ?', sub: 'Un rythme durable évite l’effet yo-yo.', type: 'options', opts: [[0.2, 'Tranquille', '≈ 0,2 kg / semaine · très facile à tenir'], [0.35, 'Régulier', '≈ 0,35 kg / semaine · recommandé'], [0.5, 'Soutenu', '≈ 0,5 kg / semaine · plus exigeant']] },
   { key: 'trainPlace', title: 'Voulez-vous un programme d’entraînement ?', sub: 'Le sport accélère les résultats et protège vos muscles. Il est inclus.', type: 'options', opts: (d) => [['gym', 'Oui, en salle de sport', 'Machines, haltères, barre'], ['home', 'Oui, à la maison', 'Sans matériel, 30 minutes'], ...(d.track === 'muscle' ? [] : [['none', 'Pas pour l’instant', 'Je me concentre sur l’alimentation']])] },
   { key: 'trainLevel', when: (d) => d.trainPlace && d.trainPlace !== 'none', title: 'Quel est votre niveau ?', sub: 'Vos séances partiront de là.', type: 'options', opts: [['beginner', 'Débutant(e)', 'Je découvre ou je reprends'], ['intermediate', 'Intermédiaire', 'Je m’entraîne depuis quelques mois'], ['advanced', 'Confirmé(e)', 'Plus d’un an de pratique régulière']] },
   { key: 'trainDays', when: (d) => d.trainPlace && d.trainPlace !== 'none', title: 'Combien de séances par semaine ?', sub: 'Mieux vaut moins de séances tenues que trop de séances abandonnées.', type: 'options', opts: [[2, '2 séances', 'L’essentiel'], [3, '3 séances', 'Recommandé'], [4, '4 séances ou plus', 'Pour progresser plus vite']] },
-  { key: 'menoFocus', when: (d) => d.track === 'menopause', title: 'Qu’est-ce qui vous gêne le plus en ce moment ?', sub: 'Votre espace Ménopause commencera par ce point.', type: 'options', opts: [['hot', 'Les bouffées de chaleur', 'Et les sueurs nocturnes'], ['sleep', 'Le sommeil', 'Réveils, nuits courtes'], ['belly', 'Le ventre qui s’arrondit', 'Le poids qui change de place'], ['mood', 'L’humeur et le stress', 'Irritabilité, fringales'], ['joints', 'Les articulations', 'Raideurs, douleurs'], ['fatigue', 'La fatigue', 'Moins d’énergie']] },
+  { key: 'menoFocus', when: (d) => ['peri', 'post'].includes(d.menopause), title: 'Qu’est-ce qui vous gêne le plus en ce moment ?', sub: 'Votre espace Ménopause commencera par ce point.', type: 'options', opts: [['hot', 'Les bouffées de chaleur', 'Et les sueurs nocturnes'], ['sleep', 'Le sommeil', 'Réveils, nuits courtes'], ['belly', 'Le ventre qui s’arrondit', 'Le poids qui change de place'], ['mood', 'L’humeur et le stress', 'Irritabilité, fringales'], ['joints', 'Les articulations', 'Raideurs, douleurs'], ['fatigue', 'La fatigue', 'Moins d’énergie']] },
   { key: 'muscleFocus', when: (d) => d.track === 'muscle', title: 'Quelle zone voulez-vous développer en priorité ?', sub: 'Votre programme mettra plus de volume sur cette zone.', type: 'options', opts: [['full', 'Tout le corps', 'Une silhouette équilibrée'], ['upper', 'Le haut du corps', 'Pectoraux, dos, épaules, bras'], ['lower', 'Le bas du corps', 'Jambes et fessiers']] },
   { key: 'sessionLength', when: (d) => d.trainPlace && d.trainPlace !== 'none', title: 'Combien de temps par séance ?', sub: 'Vos séances tiendront dans ce temps, échauffement compris.', type: 'options', opts: [[30, '30 minutes', 'Court et efficace'], [45, '45 minutes', 'Le bon équilibre'], [60, '60 minutes ou plus', 'Pour un travail complet']] },
   { key: 'eatFocus', when: (d) => d.track === 'eat', title: 'Qu’aimeriez-vous améliorer en premier ?', sub: 'Vos conseils du jour commenceront par là.', type: 'options', opts: [['energy', 'Mon énergie', 'Moins de coups de fatigue'], ['sugar', 'Moins de sucre', 'Grignotage, boissons sucrées'], ['veg', 'Plus de légumes', 'Et plus de fibres'], ['cook', 'Cuisiner plus', 'Moins de plats préparés'], ['digestion', 'Ma digestion', 'Ballonnements, confort']] },
@@ -1470,7 +1473,7 @@ const onboardingSteps = [
   },
   { key: 'diet', title: 'Comment aimez-vous manger ?', sub: 'Vos recettes et suggestions suivront ce style.', type: 'options', opts: [['balanced', 'De tout', 'Aucune règle particulière'], ['mediterranean', 'Méditerranéen', 'Légumes, huile d’olive, poisson'], ['high-protein', 'Riche en protéines', 'Pour être rassasié(e) plus longtemps'], ['pescatarian', 'Pescétarien', 'Poisson, sans viande'], ['vegetarian', 'Végétarien', 'Sans viande ni poisson']] },
   { key: 'allergies', title: 'Des aliments à éviter ?', sub: 'Allergies, intolérances ou simplement ce que vous n’aimez pas. Laissez vide si rien.', type: 'text', optional: true, placeholder: 'Ex. arachides, lactose, champignons…' },
-  { key: 'mealsPerDay', title: 'Combien de repas par jour ?', sub: 'Votre plan suivra votre rythme, pas l’inverse.', type: 'options', opts: [[2, '2 repas', 'Simple et efficace'], [3, '3 repas', 'Le classique'], [4, '3 repas + 1 collation', 'Pour éviter les fringales']] },
+  { key: 'mealsPerDay', title: 'Combien de repas par jour ?', sub: (d) => L('Recommandé pour votre objectif : {n}. Vous pouvez choisir autre chose, votre plan suivra votre rythme.', { n: L(d.goal === 'lose' ? '3 repas + 1 collation' : d.goal === 'gain' ? '3 repas + 1 collation' : '3 repas') }), type: 'options', opts: (d) => [[2, '2 repas', 'Simple et efficace'], [3, '3 repas', 'Le classique'], [4, '3 repas + 1 collation', 'Pour éviter les fringales']].map((o) => ((d.goal === 'maintain' ? 3 : 4) === o[0] ? [o[0], o[1], 'Recommandé pour votre objectif'] : o)) },
   { key: 'cooking', title: 'Combien de temps pour cuisiner ?', sub: 'Toutes vos recettes respecteront ce temps.', type: 'options', opts: [['<15 min', 'Moins de 15 min', 'Le plus rapide possible'], ['15-30 min', '15 à 30 min', 'Simple mais bon'], ['30-45 min', '30 à 45 min', 'J’aime cuisiner']] },
   { key: 'cuisine', title: 'Quelle cuisine vous fait envie ?', sub: 'Un plan qui donne envie, c’est un plan qu’on suit.', type: 'options', opts: () => { const c = CUISINES.find((x) => x[0] === (LANG_CUISINE[lang()] || 'fr')) || CUISINES[0]; return [['home', `${c[2]} ${L(c[1])}`, 'Les plats de chez moi, en version légère'], ['med', 'Méditerranéenne', 'Fraîche et ensoleillée'], ['world', 'Cuisine du monde', 'Les recettes de tous les pays'], ['simple', 'Très simple', 'Peu d’ingrédients']]; } },
   { key: 'budget', title: 'Quel budget pour vos courses ?', sub: 'Votre liste de courses sera adaptée.', type: 'options', opts: [['economy', 'Économique', 'Des produits simples'], ['standard', 'Standard', 'Équilibre prix et variété'], ['flexible', 'Flexible', 'Plus de liberté']] },
@@ -1496,6 +1499,10 @@ function onboardingInput(step) {
       <button class="option ${String(option[0]) === String(value) ? 'selected' : ''}" data-ob-value="${esc(option[0])}">
         <span>${esc(L(option[1]))}</span>${option[2] ? `<b>${esc(L(option[2]))}</b>` : ''}
       </button>`).join('')}</div>`;
+  }
+  if (step.type === 'date') {
+    const min = addDays(14); const max = addDays(730);
+    return `<input class="input-big date-input-big" id="ob-field" type="date" min="${min}" max="${max}" value="${esc(value || '')}"><button class="option ob-skip" data-ob-skip>${esc(L(step.skipLabel))}</button>`;
   }
   if (step.type === 'number') {
     return `<div class="number-entry"><input class="input-big" id="ob-field" type="number" inputmode="decimal" min="${step.min}" max="${step.max}" step="${step.step || 1}" value="${esc(value)}"><span class="unit">${esc(L(step.unit))}</span></div>`;
@@ -2393,7 +2400,7 @@ function calculatePlan(data = onboardingState.data) {
       warning = 'NutriPilot a limité le déficit calculé. Si votre situation est particulière, demandez un avis professionnel.';
     }
   }
-  if (p.goal === 'gain') kcal = tdee + Math.min(300, tdee * 0.12);
+  if (p.goal === 'gain') kcal = tdee + (p.targetDate && Number(p.speed) > 0 ? Math.min(500, Number(p.speed) * 1100) : Math.min(300, tdee * 0.12));
 
   const bmi = weight / ((height / 100) ** 2);
   if (age < 18) warning = 'Cette version est réservée aux adultes.';
@@ -2483,6 +2490,14 @@ function dateFr(date, withYear = false) {
   return date.toLocaleDateString(locale(), opts);
 }
 
+// Weekly rate needed to reach the target by the chosen date, kept inside safe limits (loss ≤ 1 % of body weight and ≤ 1 kg; gain ≤ 0.5 kg).
+function dateRate(d) {
+  const w = Number(d.weight), t = Number(d.target); if (!d.targetDate || !w || !t || w === t) return null;
+  const weeks = Math.max(1, (new Date(`${d.targetDate}T12:00:00`) - Date.now()) / (7 * 86400000));
+  const need = Math.abs(w - t) / weeks; const max = t < w ? Math.min(1, w * 0.01) : 0.5; const min = 0.1;
+  const rate = Math.round(Math.min(max, Math.max(min, need)) * 100) / 100; const capped = need > max;
+  return { rate, capped, end: new Date(Date.now() + Math.ceil(Math.abs(w - t) / rate) * 7 * 86400000) };
+}
 function projection(p) {
   if (p.goal !== 'lose' || !p.speed) return null;
   const delta = Math.abs(Number(p.weight) - Number(p.target));
@@ -9681,14 +9696,16 @@ function bind() {
       onboardingState.step = Math.max(0, moveStep(-1));
       return render();
     }
-    if (button.dataset.obNext !== undefined) {
+    if (button.dataset.obNext !== undefined || button.dataset.obSkip !== undefined) {
       const step = onboardingSteps[onboardingState.step];
       const field = $('#ob-field');
       if (step.type === 'info') {
         onboardingState.step = moveStep(1);
         return render();
       }
-      if (field && step.optional && !field.value.trim()) {
+      if (step.type === 'date' && (button.dataset.obSkip !== undefined || !field?.value)) {
+        onboardingState.data.targetDate = '';
+      } else if (field && step.optional && !field.value.trim()) {
         onboardingState.data[step.key] = 'Aucun';
       } else if (field) {
         let value = field.value.trim();
@@ -9701,8 +9718,8 @@ function bind() {
       if (step.key === 'target') {
         const current = Number(onboardingState.data.weight);
         const target = Number(onboardingState.data.target);
-        if (onboardingState.data.goal === 'lose' && target >= current) return toast('Pour perdre du poids, choisissez un objectif inférieur au poids actuel.');
-        if (onboardingState.data.goal === 'gain' && target <= current) return toast('Pour prendre du poids, choisissez un objectif supérieur au poids actuel.');
+        // The person decides: the direction of the target sets the plan (lose below, gain above, maintain if equal).
+        onboardingState.data.goal = target < current ? 'lose' : target > current ? 'gain' : 'maintain';
       }
       const next = moveStep(1);
       if (next < onboardingSteps.length) {
@@ -9711,6 +9728,8 @@ function bind() {
         return render();
       }
       if (onboardingState.data.goal === 'maintain') onboardingState.data.target = onboardingState.data.weight;
+      { const od = onboardingState.data; const r = dateRate(od); if (r) od.speed = r.rate;
+        od.track = ['peri', 'post'].includes(od.menopause) ? 'menopause' : od.goal === 'gain' ? 'muscle' : od.track === 'menopause' ? 'lose' : (od.track || 'lose'); }
       state.workoutProgram = '';
       track('CompleteQuiz', { track: onboardingState.data.track || '' });
       return nav('analyzing');

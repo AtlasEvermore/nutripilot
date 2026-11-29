@@ -3590,3 +3590,7 @@ html[lang=ja] .hp-head h2,html[lang=ko] .hp-head h2,html[lang=zh] .hp-head h2,ht
 @media (prefers-reduced-motion:reduce){.evo-crest,.evo-crest .rc-halo,.evo-bar i,.evo-live i{animation:none}}
 .evo-rank{font-family:var(--font,-apple-system,system-ui);font-weight:900;font-size:32px;letter-spacing:.08em;line-height:1.05}
 .evo-card b{font-family:var(--font,-apple-system,system-ui);font-weight:900;letter-spacing:.03em}
+/* 25.0 · Saving screen in brand colors (navy/cyan HUD, no green wash) */
+.welcome.saving{background:repeating-linear-gradient(0deg,rgba(126,249,255,.03) 0 1px,transparent 1px 4px),radial-gradient(90% 50% at 50% 30%,rgba(34,225,255,.18),transparent 70%),linear-gradient(180deg,#081633,#02060f)!important}
+.date-input-big{width:100%;box-sizing:border-box;color-scheme:dark;font-size:22px}
+.ob-skip{margin-top:12px;width:100%}
