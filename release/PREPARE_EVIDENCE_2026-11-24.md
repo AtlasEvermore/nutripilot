@@ -59,3 +59,4 @@ Owner authorizations (chat, 2026-11-24): 09:06 BRT "autorizo o terminal do Railw
 - Entry layout fix + always-visible start button + monthly-first paywall (owner-approved 13:02 27/11); audit clean, 429-tap sweep clean, tree `4db2c48b70557a6a72968b9b2aeb2bff6fa46a0c` — interface-only relative to production bff9acf.
 - + personal goal suggestion (owner request 13:09), tree `90cb6361f1e13f8261889007b0714f22527973f2`.
 - Evolution screen (ranks + monthly medals, owner-approved 13:43 27/11), computed client-side from existing logs (no data change); audit clean incl. evolution, 429-tap sweep clean, tree `01b23769b73900f78424cebfb5482a19d82cb5d1` — interface-only relative to production 97a4d46.
+- Quiz clarity + reveal headline fix (owner-approved 29/11 10:39), tree `7aaa65d75e57997241e0c31073c97a2217612c12` — interface-only relative to production cea7f76; hosting/AI/iOS evidence carried from 28/11 checks (no infra change).
