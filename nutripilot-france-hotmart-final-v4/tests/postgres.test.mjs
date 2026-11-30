@@ -45,6 +45,17 @@ test('Real PostgreSQL: shared transactions, budgets, migration and two applicati
   assert.equal((await b.read('legacy','count',null)).n,100);
   assert.equal(await a.health(),true);assert.equal((await p1.query("SELECT count(*)::int n FROM np_documents WHERE kind='health'")).rows[0].n,0);
  });
+ await t.test('Admin queries return verified directory fields, excluding authentication and health data',async()=>{
+  await clear();
+  await a.mutate('entitlement',email,{},()=>({value:{status:'active',firstVerifiedAt:'2026-11-30T02:00:00Z',codeHash:'synthetic-secret'}}));
+  await a.mutate('entitlement','pending@example.invalid',{},()=>({value:{status:'none',createdAt:'2026-11-30T02:00:00Z'}}));
+  await a.mutate('user',hash,{},()=>({value:{profile:{name:'Synthetic person',weight:70},lang:'pt',onboarding:true,sleep:[{}]}}));
+  const entries=await b.commandAccounts();
+  assert.equal(entries.length,1);
+  assert.equal(entries[0][0],email);
+  assert.equal(entries[0][1].codeHash,undefined);
+  assert.deepEqual(await b.commandProfile(hash),{profile:{name:'Synthetic person'},lang:'pt',onboarding:true});
+ });
  await t.test('A locked account does not lock another account',async()=>{
   let release,locked;const ready=new Promise(r=>{locked=r});
   const first=a.mutate('entitlement','one',{},async value=>{locked();await new Promise(r=>{release=r});return {value};});

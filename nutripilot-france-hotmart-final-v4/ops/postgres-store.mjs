@@ -49,6 +49,22 @@ export class PostgresStore {
     const rows=r.rows.slice(0,limit);const count=await this.pool.query('SELECT count(*)::text n FROM np_documents WHERE kind=$1',[kind]);
     return {count:Number(count.rows[0].n),list:Object.fromEntries(rows.map(x=>[x.key,x.value])),next:r.rows.length>limit?rows.at(-1)?.key:null};
   }
+  async commandAccounts() {
+    const { rows } = await this.pool.query(`SELECT key, jsonb_build_object(
+      'status',value->'status','source',value->'source','plan',value->'plan','accessUntil',value->'accessUntil',
+      'firstVerifiedAt',value->'firstVerifiedAt','firstKnownAt',value->'firstKnownAt','lastActivatedAt',value->'lastActivatedAt',
+      'accountMethod',value->'accountMethod','accountLanguage',value->'accountLanguage','verifiedName',value->'verifiedName'
+      ) AS value FROM np_documents WHERE kind='entitlement' AND (value ? 'firstVerifiedAt' OR value ? 'lastActivatedAt')
+      ORDER BY key LIMIT 10001`);
+    return rows.length > 10000 ? null : rows.map(row => [row.key, row.value]);
+  }
+  async commandProfile(key) {
+    const { rows } = await this.pool.query(`SELECT value #>> '{profile,name}' AS name,
+      value->>'lang' AS lang, value->'onboarding' AS onboarding
+      FROM np_documents WHERE kind='user' AND key=$1`, [key]);
+    const row = rows[0];
+    return row ? { profile: { name: row.name }, lang: row.lang, onboarding: row.onboarding } : null;
+  }
   async saveUser(email, key, value, withProgress = () => value) {
     return this.transaction(async client => {
       await this.lock(client, 'entitlement', email);

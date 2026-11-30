@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "7aaa65d75e57997241e0c31073c97a2217612c12",
+  "applicationTree": "601bb64252fc22f00371358acb6f459bcea0283c",
   "channels": [
     "ios"
   ],
@@ -9,19 +9,18 @@
     "prepare": {
       "hosting_access": {
         "status": "verified",
-        "verifiedAt": "2026-11-29T13:39:57Z",
+        "verifiedAt": "2026-11-30T17:01:54Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: Railway HOBBY ACTIVE; deployment 41a0fc20 SUCCESS on aed95cf; 38 service variables (names unchanged)",
-          "2026-11-27: Production health run 46011450245 (13:56Z) green on published version, assets and providers (only open item: owner-scheduled independent backup); last Railway deploy a047845 SUCCESS via the GitHub deploy workflow"
+          "release/PREPARE_EVIDENCE_2026-11-30.md: active Hobby usage period visible in Railway and public production health ok"
         ]
       },
       "independent_backup": {
         "status": "verified",
-        "verifiedAt": "2026-11-25T16:44:25.724Z",
-        "verifiedBy": "development-agent",
+        "verifiedAt": "2026-11-30T16:48:03Z",
+        "verifiedBy": "development-agent and owner",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: owner-authorized backup 20261125T164425Z (keygen + create + verify), 6 files, SHA256 7a7d6437…73df, copied to the owner computer outside Railway (hash matched); owner saved the new key separately (format checked), key opened the backup"
+          "release/PREPARE_EVIDENCE_2026-11-30.md: six authenticated files in the encrypted production snapshot; owner confirmed the snapshot and separate recovery-key file reached the owner computer outside Railway"
         ]
       },
       "restore_drill": {
@@ -42,19 +41,18 @@
       },
       "ai_billing_limits": {
         "status": "verified",
-        "verifiedAt": "2026-11-29T13:39:57Z",
-        "verifiedBy": "development-agent",
+        "verifiedAt": "2026-11-30T20:57:22Z",
+        "verifiedBy": "development-agent and owner",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: OpenAI prepaid US$5.00, auto-reload OFF; Railway AI limits unchanged (gpt-5-mini, subscribers only, 10/user/day, 300/day, 5000/month)",
-          "2026-11-27: OpenAI billing overview read in the owner's browser (owner opened it): prepaid balance US$5.00, auto-reload OFF; Railway AI limits unchanged"
+          "release/PREPARE_EVIDENCE_2026-11-30.md: OpenAI billing inspected, production per-subscriber guard confirmed and owner verified active Railway model and global quotas. This evidence covers current billing and limits, not a provider call."
         ]
       },
       "email_delivery": {
         "status": "verified",
-        "verifiedAt": "2026-11-24T16:13:00Z",
+        "verifiedAt": "2026-11-30T17:00:40Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: owner-authorized access e-mail to the owner address 16:11:52Z, HTTP 200 mailed=true; owner confirmed receipt 13:13 BRT; code not recorded"
+          "release/PREPARE_EVIDENCE_2026-11-30.md: owner-authorized production access-code request returned ok=true and mailed=true; owner confirmed receipt in ChatGPT on 2026-11-30; address and code omitted"
         ]
       },
       "legal_configuration": {
@@ -75,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-11-29T13:39:57Z",
+        "verifiedAt": "2026-11-30T17:00:40Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: PR quiz-clarity (tree 7aaa65d7); the Railway deploy workflow refuses any commit that is not the tip of main with regression and Clean browser acceptance green"
+          "release/PREPARE_EVIDENCE_2026-11-30.md: manual Railway GitHub workflow reviewed; it requires the current tip of main, both successful checks and the prepare gate before deploying. Automatic branch deploy disconnected; Railway Wait for CI activation not claimed"
         ]
       },
       "expiry_alert": {
@@ -99,13 +97,10 @@
       },
       "ios_artifact": {
         "status": "verified",
-        "verifiedAt": "2026-11-29T13:39:57Z",
-        "verifiedBy": "development-agent",
+        "verifiedAt": "2026-11-30T22:46:43Z",
+        "verifiedBy": "GitHub Actions iOS signing and development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: signed IPA 18.2.0 (501) from main 54d29c9 (native tree a6a5e9a8), run 45524712579, IPA SHA256 180ea17c…f8ff (artifact zip a1f62906…1ae2 re-hashed in the browser); uploaded to App Store Connect by run 45525587237 (success); held in TestFlight for owner approval before review",
-          "2026-11-25 re-check: native tree unchanged (a6a5e9a8, enforced by the gate); build 18.2.0 (501) approved by App Review, Ready for Distribution 25/11",
-          "2026-11-27 re-check: native tree unchanged (a6a5e9a8, enforced by the gate); 18.2.0 (501) live on the App Store",
-          "2026-11-28: iOS distribution run 46043105555 (revision c989ff8, native tree f457b1cc) signed and verified IPA sha256 838127a8…c555; uploaded as 18.3.0 (602) via App Store upload run 46155194619, state COMPLETE; submitted for review"
+          "release/PREPARE_EVIDENCE_2026-11-30.md: GitHub Actions job 142205535043 verified and published the signed iOS 18.3.0 build 801 payload, archive 15429679707; signed native tree matches the candidate. Archive digest from GitHub, no independent download."
         ]
       },
       "android_configuration": {

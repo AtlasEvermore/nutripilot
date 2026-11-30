@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { createCommandCenter } from './ops/command-center.mjs';
 import { keepEarnedProgress } from './progress-xp.js';
 import { startBackups } from './ops/backup.mjs';
 import { createAIBudget, boundedLimit } from './ops/ai-budget.mjs';
@@ -92,6 +93,7 @@ const TYPES = {
 };
 
 const STATIC_FILES = new Set([
+  '/command-center/index.html', '/command-center/admin.js', '/command-center/admin.css',
   '/progress-xp.js',
   ...['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'nutrients', 'supplements', 'sleep', 'coach'].map(id => `/artwork/${id}.svg`),
   ...['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'sleep', 'nutrients', 'supplements'].map(id => `/artwork/${id}.webp`),
@@ -379,9 +381,24 @@ async function takeAuthState(state) {
 // Account session after Apple or Google: same token as the e-mail code sign-in.
 async function signInResult(provider, claims) {
   const email = accountEmail(provider, claims);
-  const entitlements = await loadEntitlements(email);
-  const active = entitlements[email]?.status === 'active';
-  return { ok: true, email, provider, premium: active, plan: active ? entitlements[email]?.plan || 'premium' : '', token: signAccessToken(email) };
+  const verifiedEmail = safeEmail(claims.email);
+  let entry;
+  if (verifiedEmail && verifiedEmail === email && !email.endsWith('@users.nutripilot.app')) {
+    entry = await mutateEntitlements(email, all => {
+      const at = new Date().toISOString();
+      const account = all[email] ||= { status: 'none', source: 'signup', createdAt: at };
+      if (account.lastActivatedAt) account.firstKnownAt ||= account.lastActivatedAt;
+      else account.firstVerifiedAt ||= at;
+      account.lastActivatedAt = at;
+      account.accountMethod = provider;
+      if (!account.verifiedName && provider === 'google' && typeof claims.name === 'string') account.verifiedName = claims.name.trim().slice(0, 120);
+      return account;
+    });
+  } else {
+    entry = (await loadEntitlements(email))[email];
+  }
+  const active = entry?.status === 'active';
+  return { ok: true, email, provider, premium: active, plan: active ? entry?.plan || 'premium' : '', token: signAccessToken(email) };
 }
 function authRedirect(res, payload) {
   const frag = Buffer.from(JSON.stringify(payload)).toString('base64url');
@@ -1403,7 +1420,11 @@ async function verifyAccessCode(email, code) {
     delete entry.codeHash;
     delete entry.codeExpiresAt;
     delete entry.codeAttempts;
-    entry.lastActivatedAt = new Date().toISOString();
+    const at = new Date().toISOString();
+    if (entry.lastActivatedAt) entry.firstKnownAt ||= entry.lastActivatedAt;
+    else entry.firstVerifiedAt ||= at;
+    entry.lastActivatedAt = at;
+    entry.accountMethod = 'email';
     return true;
   });
 }
@@ -1501,10 +1522,53 @@ const dataDirectoryWritable = singleFlight(async () => {
   }
 });
 
+const commandStateFile = path.join(DATA_DIR, 'command-center.json');
+const commandState = () => storage ? storage.read('command', 'state', {}) : readRecord(commandStateFile, {});
+let commandQueue = Promise.resolve();
+function mutateCommand(fn) {
+  if (storage) return storage.mutate('command', 'state', {}, state => ({ result: fn(state), value: state }));
+  const job = commandQueue.then(async () => {
+    const state = await commandState();
+    const result = fn(state);
+    await atomicWriteJson(commandStateFile, state);
+    return result;
+  });
+  commandQueue = job.catch(() => {});
+  return job;
+}
+const commandCenter = createCommandCenter({
+  mutate: mutateCommand, readState: commandState, rateLimit, readJson,
+  listAccounts: async () => {
+    if (storage) return storage.commandAccounts();
+    const rows = Object.entries(await loadEntitlements());
+    return rows.length <= 10000 ? rows : null;
+  },
+  loadUser: async email => storage ? storage.commandProfile(hashKey(email)) : loadUserState(email),
+  loadApple: () => storage ? storage.read('command','apple-downloads',null) : readRecord(path.join(DATA_DIR,'command-apple-downloads.json'),null),
+  loadInsights: async ({ from, to }) => {
+    const allowed = new Set(['StartQuiz','CompleteQuiz','ViewPaywall','MealSaved','WorkoutDone','WeekPlanGenerated']);
+    const counts = storage ? await storage.read('legacy','funnel.json',{}) : await readRecord(path.join(DATA_DIR, 'funnel.json'), {});
+    const events = {};
+    for (const [key, value] of Object.entries(counts)) {
+      const [day, event] = key.split('|');
+      if ((!from || day >= from) && (!to || day <= to) && allowed.has(event) && Number.isSafeInteger(value) && value > 0) events[event] = (events[event] || 0) + value;
+    }
+    return { events, timeZone: 'UTC' };
+  },
+  health: async () => ({
+    backend: STORAGE_BACKEND, writable: await dataDirectoryWritable(), uptimeSeconds: Math.floor(process.uptime()),
+    memoryBytes: process.memoryUsage().rss, revision: process.env.APP_REVISION || null,
+    emailConfigured: Boolean(RESEND_API_KEY && RESEND_FROM), revenueCatConfigured: Boolean(REVENUECAT_READ_KEY && REVENUECAT_WEBHOOK_AUTH),
+    analysisConfigured: Boolean(aiGlobalOk() && OPENAI_API_KEY && OPENAI_MODEL),
+    offsiteBackupAt: backupManager.state.lastOffsiteAt || null,
+  }),
+});
+
 const server = http.createServer(async (req, res) => {
   requestLang.enterWith(langFromRequest(req));
   try {
     const url = new URL(req.url, APP_URL);
+    if (await commandCenter(req, res, url)) return;
 
     // Sign in with Apple / Google on the web: redirect, then callback back to the app.
     if (/^\/auth\/(apple|google)\/start$/.test(url.pathname) && req.method === 'GET') {
@@ -1899,7 +1963,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 404, { error: 'API introuvable' });
     }
 
-    const requested = decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname);
+    const requested = decodeURIComponent(url.pathname === '/' ? '/index.html' : ['/command-center','/command-center/'].includes(url.pathname) ? '/command-center/index.html' : url.pathname);
     if (!STATIC_FILES.has(requested)) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
     const resolved = path.resolve(__dirname, `.${requested}`);
     const root = `${path.resolve(__dirname)}${path.sep}`;
@@ -1915,6 +1979,12 @@ const server = http.createServer(async (req, res) => {
       // Text assets revalidate on every load (cheap 304) instead of being downloaded again.
       if (/javascript|css|json|text\/html|manifest/.test(type)) headers['Cache-Control'] = 'no-cache';
       const representation = await staticAssets.representation(entry,req.headers['accept-encoding'] || '');
+      if (requested.startsWith('/command-center/')) {
+        headers['Cache-Control'] = 'no-store';
+        headers['Referrer-Policy'] = 'no-referrer';
+        headers['X-Frame-Options'] = 'DENY';
+        headers['Content-Security-Policy'] = "default-src 'self'; img-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'; object-src 'none'";
+      }
       if(!representation) return send(res,406,'No acceptable content encoding','text/plain; charset=utf-8');
       if(representation.encoding)headers['Content-Encoding']=representation.encoding;
       if(matchesETag(req.headers['if-none-match'],entry.etag)){res.writeHead(304,headers);return res.end();}
