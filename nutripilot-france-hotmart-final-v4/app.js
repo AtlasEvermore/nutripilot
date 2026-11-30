@@ -847,6 +847,16 @@ const missingKeys = new Set();
 // App Store 2.3.10 / Google Play: inside each store app, name only that store and platform
 // ("App Store or Google Play" → "App Store" on iPhone, "Google Play" on Android). The web keeps both.
 const STORE_PLATFORM = (() => { try { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.getPlatform() : ''; } catch { return ''; } })();
+const THEME_KEY = 'nutripilot_appearance';
+function applyAppearance(value) {
+  const next = value === 'day' ? 'day' : 'night';
+  document.documentElement.dataset.appearance = next;
+  const color = document.querySelector('meta[name="theme-color"]');
+  if (color) color.content = next === 'day' ? '#ECF4F4' : '#04080A';
+  return next;
+}
+let appearance = 'night';
+try { appearance = applyAppearance(localStorage.getItem(THEME_KEY)); } catch {}
 const DISPLAY_SCALES = [100, 115, 130];
 const DISPLAY_SCALE_KEY = 'nutripilot_display_scale';
 function setDisplayScale(value) {
@@ -8720,6 +8730,7 @@ function settings() {
       <div class="fine center-fine">${L('Formule actuelle : {plan}', { plan: esc(planLabel()) })}</div>
       <button class="btn ${planTier() !== 'complete' ? 'btn-lime' : 'btn-ghost'} btn-wide" data-go="plans">${L('Voir les formules')}</button>
       <div class="section-label"><h3>${L('Données & appareil')}</h3></div>
+      <label class="rem-row display-size"><span>${icon('sun')}<b>${L('Apparence')}</b></span><select data-appearance><option value="night" ${appearance === 'night' ? 'selected' : ''}>${L('Mode sombre')}</option><option value="day" ${appearance === 'day' ? 'selected' : ''}>${L('Mode clair')}</option></select></label>
       <label class="rem-row display-size"><span>${icon('user')}<b>${L('Taille de l’affichage')}</b></span><select data-display-scale>${DISPLAY_SCALES.map(scale => `<option value="${scale}" ${scale === displayScale ? 'selected' : ''}>${scale}%</option>`).join('')}</select></label>
       <label class="rem-row"><span>${icon('sparkle')}<b>${L('Suggestions d’après ma routine')}</b><small>${L('Repère les repas que vous remplacez souvent pour proposer des options plus pratiques')}</small></span><input type="checkbox" class="switch" data-cp-patterns-toggle ${state.cpPatternsOff ? '' : 'checked'}></label>
       <label class="rem-row ai-row"><span>${icon('star')}<b>${L('Analyse personnalisée')}</b><small>${L('Gérez le traitement de vos photos et messages.')}</small></span><input type="checkbox" class="switch" data-ai-toggle ${state.aiConsent === true ? 'checked' : ''}></label>
@@ -9436,6 +9447,11 @@ function bind() {
   app.querySelectorAll('details[data-pf-sec]').forEach((el) => el.addEventListener('toggle', () => { if (el.open) pfOpen.add(el.dataset.pfSec); else pfOpen.delete(el.dataset.pfSec); }));
   app.onchange = (event) => {
     const el = event.target;
+    if (el.matches('[data-appearance]')) {
+      appearance = applyAppearance(el.value);
+      try { localStorage.setItem(THEME_KEY, appearance); } catch {}
+      return;
+    }
     if (el.matches('[data-display-scale]')) {
       displayScale = setDisplayScale(el.value);
       try { localStorage.setItem(DISPLAY_SCALE_KEY, String(displayScale)); } catch {}

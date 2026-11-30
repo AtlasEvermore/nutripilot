@@ -3615,3 +3615,37 @@ body{zoom:var(--np-display-scale,1)}
 .mx-preview-options small{overflow-wrap:anywhere}
 @media(max-width:540px){.mx-preview-options{grid-template-columns:1fr!important}}
 .mission-xp{margin-inline-start:auto;white-space:nowrap;font-size:11px}.mission.ok:disabled{opacity:1;cursor:default}
+
+/* Day palette: bright surfaces with teal, lime and graphite accents. */
+html.cosmos[data-appearance=day]{
+  color-scheme:light;
+  --paper:#ecf4f4;--surf:#fff;--card:#fff;--fg:#102637;--fg2:#263f51;--muted:#415e70;
+  --line:#bfd3da;--lime:#bfea56;--cy:#08687c;--orb-surface:#f8fcff;--orb-line:#bfd3da;
+  --mint:#dcf3e7;--soft2:#e5f2f2;--lw:#f7fcfd;
+}
+html.cosmos[data-appearance=day] body{background:#dfeff1}
+html.cosmos[data-appearance=day] body::after{opacity:.12}
+html.cosmos[data-appearance=day] .mobile-app{
+  background:radial-gradient(ellipse at 95% 0,#cef2e8 0%,transparent 46%),linear-gradient(150deg,#f7fdff,#ecf4f4 70%);
+}
+html.cosmos[data-appearance=day] .app-head{background:rgba(248,253,255,.94)!important;border-color:#ccdde3;color:#102637}
+html.cosmos[data-appearance=day] .head-date{color:#426478!important}
+html.cosmos[data-appearance=day] .bottom-nav{background:rgba(250,254,255,.94)!important;border-color:#adcad5;box-shadow:0 14px 42px #1d4c652b}
+html.cosmos[data-appearance=day] .nav-btn{color:#315065}
+html.cosmos[data-appearance=day] .nav-btn.active{color:#075b47;background:#e0f7e7}
+html.cosmos[data-appearance=day] .date-input-big{color-scheme:light}
+html.cosmos[data-appearance=day] .space{--sp:#e8f4f5;--sp2:#f8fcfe;--gl:#fff;--gl2:#b9d3db;--tx:#102637;--tx2:#3a576a}
+html.cosmos[data-appearance=day] :is(.mission-intro h1,.discovery-copy h1){color:#102637}
+html.cosmos[data-appearance=day] :is(.mission-intro p,.discovery-copy p,.discovery-secondary,.discovery-proof span,.mission-path span,.orbit-eyebrow){color:#315268}
+html.cosmos[data-appearance=day] .discovery-proof b{color:#133a50}
+html.cosmos[data-appearance=day] :is(.mission-console,.mx-card,.discovery-card,.provider-availability){
+  background:linear-gradient(140deg,#fff,#e6f5f8);border-color:#aacbd5;color:#102637;
+  box-shadow:0 18px 34px -30px #13395288;
+}
+html.cosmos[data-appearance=day] :is(.mission-reading strong,.mx-title h2,.mx-preview .mt-list b,.mx-preview .mm-txt b,.mx-preview .mm-kcal b){color:#102637}
+html.cosmos[data-appearance=day] :is(.console-caption,.console-detail,.mission-reading>span,.mx-title small,.mx-preview .mm-txt small,.mx-preview .mm-kcal small,.mx-preview .mt-list span){color:#34596b}
+html.cosmos[data-appearance=day] .mx-preview :is(.mx-meal,.mx-preview-details li){background:#e5f3f6;border-color:#c1dce3}
+html.cosmos[data-appearance=day] .mx-preview :is(.btn-glass,.mg-item){background:#d8edf2;border-color:#a9cbd6;color:#102637}
+html.cosmos[data-appearance=day] .nexus{background:radial-gradient(ellipse at 52% 65%,#172b42,#0d182a 65%);color:#f6fbff}
+html.cosmos[data-appearance=day] .nexus :is(.nx-head h2,.nx-head p,.nx-node small){color:#e9f7ff}
+html.cosmos[data-appearance=day] :is(button,select,a):focus-visible{outline:3px solid #087b88;outline-offset:3px}
