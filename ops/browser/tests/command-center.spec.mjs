@@ -1,0 +1,63 @@
+import { test, expect } from '@playwright/test';
+import { once } from 'node:events';
+import { spawn } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { decodeTotpSecret, provisionOperator, totpAt } from '../../../nutripilot-france-hotmart-final-v4/ops/command-center.mjs';
+
+test('Admin dashboard signs in with MFA, searches accounts, exports Excel, switches appearance and signs out', async ({page})=>{
+  const dir = await mkdtemp(path.join(os.tmpdir(),'np-command-browser-'));
+  const password='synthetic-browser-command-password';
+  const operator=await provisionOperator('browser-owner','super_admin',password);
+  const socket=net.createServer();
+  socket.listen(0,'127.0.0.1');
+  await once(socket,'listening');
+  const port=socket.address().port, origin='http://127.0.0.1:'+port;
+  await new Promise(resolve=>socket.close(resolve));
+  const when=new Date();
+  await writeFile(path.join(dir,'entitlements.json'),JSON.stringify({
+    'camille@example.test':{status:'active',source:'store',plan:'complete_annual',firstVerifiedAt:when.toISOString(),verifiedName:'Camille'},
+  }));
+  const appRoot=path.resolve(import.meta.dirname,'../../../nutripilot-france-hotmart-final-v4');
+  const child=spawn(process.execPath,['server.mjs'],{cwd:appRoot,stdio:'ignore',env:{...process.env,
+    NODE_ENV:'test',STORAGE_BACKEND:'files',PORT:String(port),DATA_DIR:dir,APP_URL:origin,
+    ACCESS_TOKEN_SECRET:'isolated-browser-admin-secret-never-production',NP_COMMAND_ORIGIN:origin,
+    NP_COMMAND_OPERATORS:JSON.stringify([operator]),AI_ENABLED:'false',FX_URL:'http://127.0.0.1:1',
+    BACKUP_ENCRYPTION_KEY:'',RESEND_API_KEY:'',RESEND_FROM:'',
+  }});
+  test.setTimeout(60000);
+  try {
+    await expect.poll(async()=>fetch(origin+'/api/health').then(r=>r.ok).catch(()=>false)).toBe(true);
+    const errors=[];page.on('pageerror',e=>errors.push(e.message));
+    await page.goto(origin+'/command-center');
+    await expect(page.getByRole('heading',{name:'Acesso administrativo'})).toBeVisible();
+    await page.getByLabel('Identificador').fill(operator.id);
+    await page.getByLabel('Senha').fill(password);
+    await page.getByLabel('Código do autenticador').fill(totpAt(decodeTotpSecret(operator.totp),Math.floor(Date.now()/30000)));
+    await page.getByRole('button',{name:'Entrar',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Visão executiva'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Cadastros verificados'})).toBeVisible();
+    await page.getByRole('button',{name:'Usuários cadastrados',exact:true}).click();
+    await page.getByRole('searchbox').fill('camille');
+    await expect(page.getByRole('button',{name:'Camille',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Camille',exact:true}).click();
+    await expect(page.getByRole('dialog')).toContainText('camille@example.test');
+    await page.getByRole('button',{name:'Fechar',exact:true}).click();
+    const downloading=page.waitForEvent('download');
+    await page.getByRole('button',{name:'Exportar Excel',exact:true}).click();
+    expect((await downloading).suggestedFilename()).toBe('nutripilot-users.xlsx');
+    await page.getByLabel('Aparência').selectOption('light');
+    await expect(page.locator('html')).toHaveAttribute('data-theme','light');
+    await page.getByRole('combobox',{name:'Idioma',exact:true}).selectOption('en');
+    await expect(page.getByRole('heading',{name:'Users Management',exact:true}).first()).toBeVisible();
+    expect(await page.locator('body').evaluate(el=>el.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
+    await page.getByRole('button',{name:'Sign out',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Administrator sign-in'})).toBeVisible();
+    expect(errors).toEqual([]);
+  } finally {
+    if(child.exitCode===null){const done=once(child,'exit');child.kill();await done;}
+    await rm(dir,{recursive:true,force:true});
+  }
+});

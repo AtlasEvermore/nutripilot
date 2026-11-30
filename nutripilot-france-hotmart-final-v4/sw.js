@@ -17,6 +17,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.pathname.startsWith('/api/')) return;
   // Current legal/contact details and deletion forms must not remain frozen in an old app cache.
+  if (url.pathname === '/command-center' || url.pathname.startsWith('/command-center/')) return;
   if (['/privacy', '/terms', '/delete-account', '/support'].includes(url.pathname)) return;
 
   const isAppShell = ['/', '/index.html', '/styles.css', '/app.js', '/i18n-launch.js', '/food.js', '/progress-xp.js', '/exercises.js', '/manifest.webmanifest'].includes(url.pathname) || url.pathname.startsWith('/i18n/');
