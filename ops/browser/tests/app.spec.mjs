@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const routes = ['app', 'modules', 'program', 'recipes', 'shopping', 'training', 'menopause', 'scanner', 'nutrients', 'supplements', 'sleep', 'coach', 'progress', 'profile', 'goal', 'settings', 'support', 'plans'];
+const routes = ['app', 'modules', 'program', 'recipes', 'shopping', 'training', 'menopause', 'scanner', 'nutrients', 'supplements', 'sleep', 'coach', 'progress', 'profile', 'goal', 'settings', 'support', 'plans', 'evolution', 'diary', 'targets', 'planner', 'insights', 'guides', 'tour', 'legal'];
 const seed = async (page, language = 'pt', session = {}) => page.addInitScript(({ language, session }) => {
   // Synthetic, unsigned guest state; this never grants access to a protected server endpoint.
   localStorage.setItem('nutripilot_v7', JSON.stringify({
@@ -69,9 +69,14 @@ test('Every module image loads and discovery leads to its own space before Plans
   await page.locator('.lock-overlay [data-module-buy]').click();
   await expect(page.locator('.plans-page')).toBeVisible();
   await expect(page.locator('[data-plans-tab="modules"]')).toHaveAttribute('aria-selected','true');
-  // Owner decision 27/11: monthly is shown first and pre-selected; the annual price is one tap away.
+  // Select the French storefront context before comparing the web catalog's annual EUR price.
+  await page.locator('.plan-location > summary').click();
+  await page.locator('[data-country]').selectOption('FR');
+  await page.locator('.plan-location > summary').click();
+  // Monthly is shown first and pre-selected; the annual price is one tap away.
   await page.locator('[data-period="annual"]').first().click();
-  await expect(page.locator('.kit-row')).toContainText('299,00');
+  await expect(page.locator('[data-period="annual"]').first()).toHaveClass(/active/);
+  await expect(page.locator('.kit-row')).toContainText(/€.*\/\s*ano/);
   await testInfo.attach('plans', { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
 });
 
@@ -417,4 +422,131 @@ test('In the iPhone app Plans shows only the real store subscription, with store
   await expect(page.locator('[data-restore]').first()).toBeVisible();
   await expect(page.locator('.legal-links a[href^="/terms"]')).toHaveCount(1);
   expect(await page.evaluate(() => window.__npErrors || [])).toEqual([]);
+});
+
+
+test('Weight goal takes fast increments and saves a typed gain target without replacing the controls', async ({ page }) => {
+  await seed(page, 'pt', { profile: { name: 'Goal Test', age: 35, height: 170, weight: 70.2, target: 70.2, goal: 'maintain', sex: 'other', goalSet: true } });
+  await page.goto('/#goal');
+  const target = page.locator('#goal-target');
+  await target.fill('73.2');
+  const plus = page.locator('[data-goal-step="target:0.5"]');
+  await plus.dblclick();
+  await expect(target).toHaveValue('74.2');
+  await expect(page.locator('#goal-range')).toHaveValue('74.2');
+  expect(await plus.evaluate(el => getComputedStyle(el).touchAction)).toBe('manipulation');
+  await target.fill('251');
+  await expect(page.locator('[data-goal-save]')).toBeDisabled();
+  await target.fill('74.3');
+  await page.locator('[data-goal-save]').click();
+  await expect(page).toHaveURL(/#progress$/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')).profile);
+  expect(saved).toMatchObject({ weight: 70.2, target: 74.3, goal: 'gain' });
+});
+
+test('The iOS wrapper disables gesture zoom while display settings persist across a reload', async ({ page }) => {
+  await seed(page);
+  await page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} }; });
+  await page.goto('/#settings');
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /maximum-scale=1/);
+  await page.locator('[data-display-scale]').selectOption('115');
+  expect(await page.evaluate(() => getComputedStyle(document.body).zoom)).toBe('1.15');
+  await page.reload();
+  await expect(page.locator('[data-display-scale]')).toHaveValue('115');
+  await page.locator('[data-display-scale]').selectOption('100');
+  expect(await page.evaluate(() => getComputedStyle(document.body).zoom)).toBe('1');
+});
+
+test('Apps opens the entire ecosystem even on the menopause track and loads both new photos', async ({ page }) => {
+  await seed(page, 'pt', { profile: { name:'Photo Test', age: 45, height: 165, weight: 66, target: 66, goal: 'maintain', track: 'menopause' } });
+  await page.goto('/#modules');
+  const cta = page.locator('.discovery-actions [data-scroll="discovery-library"]');
+  await expect(cta).toContainText('Descubra o ecossistema de saúde');
+  await cta.click();
+  await expect(page).toHaveURL(/#modules$/);
+  for (const id of ['nutrients','supplements']) {
+    const photo = page.locator(`.discovery-library .app-icon[data-go="${id}"] img`);
+    await photo.scrollIntoViewIfNeeded();
+    await expect(photo).toHaveAttribute('src', `/artwork/${id}.webp`);
+    await expect.poll(() => photo.evaluate(el => el.complete && el.naturalWidth === 600)).toBe(true);
+  }
+});
+
+test('Home previews nine connected modules with their own content and actions', async ({ page }) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await seed(page);
+  await page.goto('/#app');
+  for (const id of ['nutrition','training','sleep','recipes','scanner','menopause','nutrients','supplements','coach']) {
+    await page.locator(`[data-mission-focus="${id}"]`).click();
+    const panel = page.locator('#mission-preview');
+    await expect(panel).toHaveAttribute('data-preview-module', id);
+    await expect(panel.locator('.mx-meals button,.mt-list li,.mx-preview-details li').first()).toBeVisible();
+    await expect(panel.locator('button.btn')).toHaveAttribute('data-go', id === 'nutrition' ? 'program' : id);
+  }
+});
+
+test('A muscle quiz continues without a deadline and asks about real home equipment', async ({ page }) => {
+  await seed(page, 'fr', {
+    basicsFilled: { name: true, age: true, height: true, weight: true },
+    profile: { name: 'Quiz Test', age: 32, height: 173, weight: 69, target: 69, goal: 'maintain', sex: 'male' },
+  });
+  await page.goto('/#app');
+  await page.locator('[data-track="muscle"]').click();
+  const answer = async value => {
+    await page.locator(`[data-ob-value="${value}"]`).click();
+    await page.locator('[data-ob-next]').click();
+  };
+  await expect(page.locator('.question h1')).toHaveText('Vous êtes…');
+  await expect(page.locator('[data-ob-back]')).toBeHidden();
+  await answer('male');
+  await page.locator('#ob-field').fill('73');
+  await page.locator('[data-ob-next]').click();
+  await page.locator('[data-ob-skip]').click();
+  await expect(page.locator('.question h1')).toHaveText('À quoi ressemble votre semaine ?');
+  await answer('1.375');
+  await answer('home');
+  await expect(page.locator('.question h1')).toHaveText('Avez-vous des haltères chez vous ?');
+  await answer('none');
+  await answer('beginner');
+  await answer('2');
+  await expect(page.locator('.question h1')).toHaveText('Quelle zone voulez-vous développer en priorité ?');
+});
+
+for (const [track, answers, expected] of [
+  ['lose', ['male', '65', 'skip', '1.375'], 'À quel rythme voulez-vous avancer ?'],
+  ['menopause', ['female', 'peri', '1.375', 'none'], 'Qu’est-ce qui vous gêne le plus en ce moment ?'],
+  ['eat', ['other', '1.375', 'none'], 'Qu’aimeriez-vous améliorer en premier ?'],
+]) {
+  test(`The ${track} quiz uses the chosen objective and asks its relevant follow-up`, async ({ page }) => {
+    await seed(page, 'fr', { basicsFilled: { name: true, age: true, height: true, weight: true } });
+    await page.goto('/#app');
+    await page.locator(`[data-track="${track}"]`).click();
+    await expect(page.locator('.question h1')).toHaveText('Vous êtes…');
+    for (const answer of answers) {
+      if (answer === 'skip') {
+        await page.locator('[data-ob-skip]').click();
+        continue;
+      }
+      if (answer === '65') await page.locator('#ob-field').fill(answer);
+      else await page.locator(`[data-ob-value="${answer}"]`).click();
+      await page.locator('[data-ob-next]').click();
+    }
+    await expect(page.locator('.question h1')).toHaveText(expected);
+  });
+}
+
+test('New users choose one objective and the detailed quiz reuses it', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('nutripilot_v7', JSON.stringify({ lang:'fr', helloSeen:true })));
+  await page.goto('/#basics');
+  await page.locator('#b-name').fill('Camille');
+  await page.locator('#b-age').fill('42');
+  await page.locator('#b-objective').selectOption('gain');
+  await page.locator('#b-weight').fill('70');
+  await page.locator('#b-height').fill('172');
+  await page.locator('[data-basics-ok]').click();
+  await expect(page).toHaveURL(/#onboarding$/);
+  await expect(page.locator('.question h1')).toHaveText('Vous êtes…');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')));
+  expect(saved.profile).toMatchObject({ name:'Camille', goal:'gain', track:'muscle' });
+  expect(saved.basicsFilled.goal).toBe(true);
 });

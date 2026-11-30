@@ -3595,3 +3595,23 @@ html[lang=ja] .hp-head h2,html[lang=ko] .hp-head h2,html[lang=zh] .hp-head h2,ht
 .date-input-big{width:100%;box-sizing:border-box;color-scheme:dark;font-size:22px}
 .ob-skip{margin-top:12px;width:100%}
 .screen-title .hl,.program-ready .hl{background:none;padding:0;-webkit-text-fill-color:#d4ff3d;color:#d4ff3d;text-shadow:0 0 18px rgba(212,255,61,.45)}
+
+/* Keep taps responsive without capturing scroll or the browser's pinch gesture. */
+html, body, #app, button, a, input, select, textarea, [role="button"]{touch-action:manipulation}
+body{zoom:var(--np-display-scale,1)}
+.display-size select{width:auto;min-width:76px;font-size:16px;color:var(--fg,var(--ink));background:var(--surf,var(--paper));border:1px solid var(--line);border-radius:10px;padding:6px}
+#discovery-library{scroll-margin-top:90px}
+
+#mission-preview{scroll-margin-top:90px}
+.mx-preview-details{display:grid;gap:8px;list-style:none;padding:0;margin:14px 0}
+.mx-preview-details li{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;background:rgba(148,201,233,.1);overflow-wrap:anywhere}
+.mx-preview-details li>span{display:grid;place-items:center;flex:0 0 25px;height:25px;background:rgba(185,240,210,.14);border-radius:9px;font-size:12px}
+.mx-preview .mt-list b{white-space:normal;overflow-wrap:anywhere}
+.mx-preview>.btn{margin-top:12px}
+.mx-preview-options .mg-item{width:100%;min-width:0;text-align:start;color:inherit;border:1px solid rgba(148,201,233,.24);background:rgba(28,66,100,.22);border-radius:13px;grid-template-columns:44px minmax(0,1fr) 16px}
+.mx-preview-options .mg-item[aria-pressed=true]{border-color:var(--lime)}
+.mx-preview-options .module-art{width:42px;height:42px;border-radius:9px;overflow:hidden}
+.mx-preview-options .module-art img{width:100%;height:100%;object-fit:cover}
+.mx-preview-options small{overflow-wrap:anywhere}
+@media(max-width:540px){.mx-preview-options{grid-template-columns:1fr!important}}
+.mission-xp{margin-inline-start:auto;white-space:nowrap;font-size:11px}.mission.ok:disabled{opacity:1;cursor:default}

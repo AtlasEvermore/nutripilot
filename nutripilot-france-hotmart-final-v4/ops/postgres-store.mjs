@@ -49,7 +49,18 @@ export class PostgresStore {
     const rows=r.rows.slice(0,limit);const count=await this.pool.query('SELECT count(*)::text n FROM np_documents WHERE kind=$1',[kind]);
     return {count:Number(count.rows[0].n),list:Object.fromEntries(rows.map(x=>[x.key,x.value])),next:r.rows.length>limit?rows.at(-1)?.key:null};
   }
-  async saveUser(email,key,value){return this.transaction(async c=>{await this.lock(c,'entitlement',email);const entry=await this.read('entitlement',email,null,c);if(!entry || entry.status!=='active' || (entry.accessUntil && Number(entry.accessUntil)<Date.now()))throw Object.assign(new Error('Account access changed; sign in again'),{statusCode:401});await this.lock(c,'user',key);await this.write(c,'user',key,value);});}
+  async saveUser(email, key, value, withProgress = () => value) {
+    return this.transaction(async client => {
+      await this.lock(client, 'entitlement', email);
+      const entry = await this.read('entitlement', email, null, client);
+      if (!entry || entry.status !== 'active' || (entry.accessUntil && Number(entry.accessUntil) < Date.now())) {
+        throw Object.assign(new Error('Account access changed; sign in again'), { statusCode: 401 });
+      }
+      await this.lock(client, 'user', key);
+      const previous = await this.read('user', key, null, client);
+      await this.write(client, 'user', key, withProgress(previous));
+    });
+  }
   async deleteAccount(email){const hash=crypto.createHash('sha256').update(email).digest('hex');return this.transaction(async c=>{await this.lock(c,'entitlement',email);await this.lock(c,'user',hash);await this.lock(c,'waitlist',email);await this.write(c,'waitlist',email,null);await this.write(c,'user',hash,null);await this.write(c,'entitlement',email,null);});}
   async rateLimit(key,limit,windowMs){
     if(!Number.isSafeInteger(limit)||limit<1||!Number.isFinite(windowMs)||windowMs<=0)return false;
