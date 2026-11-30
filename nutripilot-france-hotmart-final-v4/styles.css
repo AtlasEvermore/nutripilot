@@ -3663,3 +3663,22 @@ html.cosmos[data-appearance=day] .mission-selector button[aria-pressed=true]{bac
 html.cosmos[data-appearance=day] .discovery-card :is(h3,b,p,small){color:#284d62}
 html.cosmos[data-appearance=day] .discovery-card .story-visual :is(b,small){color:#edf4f8}
 html.cosmos[data-appearance=day] .rem-row>select{background:#f6fbfc;color:#102637}
+html.cosmos[data-appearance=day] .mission-intro h1{color:#102637!important}
+html.cosmos[data-appearance=day] .app-head :is(.logo,.head-app){color:#15364c!important}
+html.cosmos[data-appearance=day] .app-head :is(.icon-btn:not(.menu-btn),.command-head){
+  color:#214d63!important;background:#e8f5f8!important;border-color:#bdd8e0!important;
+}
+html.cosmos[data-appearance=day] .bottom-nav .nav-btn:not(.center):not(.active){color:#355970}
+html.cosmos[data-appearance=day] :is(.nexus,.constellation,.lock-overlay,.workspace-banner) .orbit-eyebrow{color:#a8d6e4!important}
+html.cosmos[data-appearance=day] .section-label h3{color:#15364c}
+html.cosmos[data-appearance=day] .quantum-workspace[data-workspace=settings] .screen>.btn-ghost{
+  color:#143a50;background:linear-gradient(135deg,#fff,#e0f2f6);border-color:#b5d3dd;
+}
+html.cosmos[data-appearance=day] .settings-goal :is(small,.fine){color:#b9d4e2}
+html.cosmos[data-appearance=day] .gp-card{background:linear-gradient(145deg,#fff,#e5f3f6);border-color:#bed7df}
+html.cosmos[data-appearance=day] .gp :is(.gp-col,.gp-col.target,.gp-num label,.gp-height input,.gp-quick button,.gp-pace){
+  color:#173a4d;background:#eff9fa;border-color:#a9c9d5;
+}
+html.cosmos[data-appearance=day] .gp :is(.gp-col small,.gp-num label span,.gp-hint,.gp-diff,.gp-arrow){color:#32596a}
+html.cosmos[data-appearance=day] .gp .gp-step{color:#224b60;background:#d8edf2;border-color:#abcad6}
+html.cosmos[data-appearance=day] .gp .gp-result :is(small,b,em){color:#e9f8fc}
