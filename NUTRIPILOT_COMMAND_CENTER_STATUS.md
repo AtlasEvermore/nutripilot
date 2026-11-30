@@ -44,6 +44,8 @@ A sincronização é um comando de leitura da API oficial. Precisa de uma solici
 
 ## Validação e publicação
 
+Resultados em 30/11/2026: verificação de sintaxe e traduções aprovada, 113 testes de aplicação com PostgreSQL, 78 testes de interface em Chromium desktop/mobile e 6 cenários direcionados em Firefox/WebKit aprovados. O Excel foi validado por leitura independente do arquivo, com valores semelhantes a fórmulas preservados como texto. A validação de produção e a validação em iPhone físico continuam pendentes.
+
 Executar `npm run check`, `npm test` com PostgreSQL isolado, e os testes de interface em `ops/browser`. Os testes do painel verificam sessão administrativa, MFA, origem, separação de papéis, dados autorizados, busca, fuso, paginação, Excel, auditoria e logout. As amostras no código de teste são sintéticas e nunca são carregadas pela aplicação em produção. O teste do tema cobre persistência, navegação e retorno ao visual escuro. Os testes da Apple usam respostas simuladas e não substituem a conferência autorizada no App Store Connect.
 
 1. Obter backup externo real recente e validar o código de acesso por e-mail em conta autorizada. Registrar evidências e vínculo da árvore candidata pelo [checklist de produção](https://github.com/AtlasEvermore/nutripilot/blob/main/release/RELEASE_CHECKLIST.md).
