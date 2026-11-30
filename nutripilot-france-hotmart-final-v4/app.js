@@ -1,3 +1,4 @@
+import { XP, collectXp, mergeEarnedBadges, mergeXpLedgers } from './progress-xp.js';
 import { LAUNCH_DICT } from './i18n-launch.js';
 import { WORLD_RECIPES, CUISINES, INGREDIENTS, ingredientAisle, enrichRecipe, ingredientMacros, ingredientState, ALLERGENS } from './food.js';
 import { EXTRA_EXERCISES, EQUIPMENT, EQUIP_OF, moveSvg } from './exercises.js';
@@ -727,6 +728,7 @@ const defaultState = {
   currency: '',
   basicsFilled: {},
   workoutLog: [],
+  xpLedger: {},
   workoutProgram: '',
   trainingWeekdays: [],
   customPrograms: [],
@@ -845,6 +847,30 @@ const missingKeys = new Set();
 // App Store 2.3.10 / Google Play: inside each store app, name only that store and platform
 // ("App Store or Google Play" → "App Store" on iPhone, "Google Play" on Android). The web keeps both.
 const STORE_PLATFORM = (() => { try { return window.Capacitor?.isNativePlatform?.() ? window.Capacitor.getPlatform() : ''; } catch { return ''; } })();
+const THEME_KEY = 'nutripilot_appearance';
+function applyAppearance(value) {
+  const next = value === 'day' ? 'day' : 'night';
+  document.documentElement.dataset.appearance = next;
+  const color = document.querySelector('meta[name="theme-color"]');
+  if (color) color.content = next === 'day' ? '#ECF4F4' : '#04080A';
+  return next;
+}
+let appearance = 'night';
+try { appearance = applyAppearance(localStorage.getItem(THEME_KEY)); } catch {}
+const DISPLAY_SCALES = [100, 115, 130];
+const DISPLAY_SCALE_KEY = 'nutripilot_display_scale';
+function setDisplayScale(value) {
+  const scale = DISPLAY_SCALES.includes(Number(value)) ? Number(value) : 100;
+  document.documentElement.style.setProperty('--np-display-scale', String(scale / 100));
+  return scale;
+}
+let displayScale = 100;
+try { displayScale = setDisplayScale(localStorage.getItem(DISPLAY_SCALE_KEY)); } catch {}
+// The iOS shell can zoom on a double tap in older WebKit versions even with touch-action.
+if (STORE_PLATFORM === 'ios') {
+  const viewport = document.querySelector('meta[name="viewport"]');
+  if (viewport) viewport.content += ', maximum-scale=1';
+}
 function storeScrub(text) {
   if (!STORE_PLATFORM || !text || typeof text !== 'string' || !/Google|Android|Apple|App Store|iPhone/.test(text)) return text;
   const ios = STORE_PLATFORM === 'ios';
@@ -1013,9 +1039,13 @@ function syncSafeState() {
   return clean;
 }
 
-function saveState(remote = true) {
+function saveState(remote = true, { touch = true } = {}) {
   cpLinkPending();
-  state.updatedAt = new Date().toISOString();
+  if (state.onboarding) {
+    state.xpLedger = currentXpLedger();
+    state.achievements = badgeList().filter(([, , unlocked]) => unlocked).map(([, , , id]) => id);
+  }
+  if (touch) state.updatedAt = new Date().toISOString();
   try { localStorage.setItem('nutripilot_v7', JSON.stringify(state)); } catch { /* storage full or blocked: remote sync still runs */ }
   if (remote && state.premium && state.accessToken) {
     clearTimeout(syncTimer);
@@ -1034,11 +1064,21 @@ async function pullRemoteState() {
     const remote = await res.json();
     if (!res.ok || !remote.state || !state.accessToken || state.premiumEmail !== email) return;
     const localNewer = state.updatedAt && remote.state.updatedAt && String(state.updatedAt) > String(remote.state.updatedAt);
-    if (localNewer && state.onboarding) return;
+    if (localNewer && state.onboarding) {
+      state.xpLedger = mergeXpLedgers(state.xpLedger, remote.state.xpLedger);
+      state.achievements = mergeEarnedBadges(state.achievements, remote.state.achievements);
+      saveState(true, { touch: false });
+      return;
+    }
     const keep = { accessToken: state.accessToken, premium: true, premiumEmail: state.premiumEmail, subscriptionPlan: remote.plan || state.subscriptionPlan, aiConsent: state.aiConsent };
-    state = deepMerge(state, remote.state);
+    state = mergeRemoteProgress(remote.state);
     Object.assign(state, keep);
   } catch { /* offline: keep local */ }
+}
+function mergeRemoteProgress(remote) {
+  const xpLedger = mergeXpLedgers(state.xpLedger, remote.xpLedger);
+  const achievements = mergeEarnedBadges(state.achievements, remote.achievements);
+  return { ...deepMerge(state, remote), xpLedger, achievements };
 }
 function syncRemote() {
   syncRequested = true;
@@ -1200,7 +1240,7 @@ function captureUtms() {
   // Ad links open the app on one niche: ?foco=emagrecimento | menopausa | receitas | treino (any language).
   const f = focusFromSlug(params.get('foco') || params.get('focus') || params.get('f') || '');
   if (f) { state.focus = f; if (!state.profile.track || !state.basicsDone) state.profile.track = FOCI[f].track; selectedTier = ''; }
-  saveState(false);
+  saveState(false, { touch: false });
 }
 
 function totals(day = todayKey()) {
@@ -1350,7 +1390,11 @@ async function init() {
           const remote = await remoteResponse.json();
           // Keep edits made on this phone that were not synced yet (offline, closed too fast…).
           const localNewer = state.updatedAt && remote.state?.updatedAt && String(state.updatedAt) > String(remote.state.updatedAt);
-          if (localNewer) setTimeout(syncRemote, 500);
+          if (localNewer) {
+            state.xpLedger = mergeXpLedgers(state.xpLedger, remote.state.xpLedger);
+            state.achievements = mergeEarnedBadges(state.achievements, remote.state.achievements);
+            setTimeout(syncRemote, 500);
+          }
           if (remoteResponse.ok && remote.state && !localNewer) {
             const keep = {
               accessToken: state.accessToken,
@@ -1358,7 +1402,7 @@ async function init() {
               premiumEmail: state.premiumEmail,
               subscriptionPlan: remote.plan || state.subscriptionPlan,
             };
-            state = deepMerge(state, remote.state);
+            state = mergeRemoteProgress(remote.state);
             Object.assign(state, keep);
           }
         } catch {}
@@ -1381,7 +1425,7 @@ async function init() {
   const today = todayKey();
   if (state.lastOpen && state.lastOpen !== today) awayDays = Math.round((new Date(`${today}T12:00:00`) - new Date(`${state.lastOpen}T12:00:00`)) / 86400000);
   state.lastOpen = today;
-  saveState(false);
+  saveState(false, { touch: false });
   await loadDict(lang());
   if (webAuth?.ok && webAuth.token) { completeSignIn(webAuth); if (state.premium) guardRoute(); }
   else if (webAuth) toast(L('Connexion annulée.'));
@@ -1428,49 +1472,28 @@ const kgFmt = (value) => fmt(value, Number.isInteger(Number(value)) ? 0 : 1);
 const onboardingSteps = [
   { key: 'name', title: 'Comment vous appelez-vous ?', sub: 'Votre programme sera fait pour vous, à votre nom.', type: 'text', placeholder: 'Votre prénom' },
   { key: 'goal', title: 'Quel est votre objectif principal ?', sub: 'Votre programme sera construit autour de cette réponse.', type: 'options', opts: [['lose', 'Perdre du poids', 'Durablement, sans régime extrême'], ['gain', 'Prendre du muscle', 'Gagner en force et en volume'], ['maintain', 'Me sculpter sans changer de poids', 'Recomposition corporelle']] },
-  { key: 'motivation', when: () => false, title: 'Qu’est-ce qui compte le plus pour vous ?', sub: 'C’est ce que nous vous rappellerons les jours difficiles.', type: 'options', opts: [['confidence', 'Me sentir bien dans mon corps', 'Retrouver confiance en moi'], ['clothes', 'Rentrer à nouveau dans mes vêtements', 'Sans avoir à tout racheter'], ['energy', 'Avoir plus d’énergie', 'Fini les coups de fatigue'], ['health', 'Prendre soin de ma santé', 'Pour aujourd’hui et pour demain']] },
   { key: 'sex', title: 'Vous êtes…', sub: 'Vos besoins énergétiques en dépendent.', type: 'options', opts: [['female', 'Une femme', ''], ['male', 'Un homme', ''], ['other', 'Je préfère ne pas répondre', 'Estimation intermédiaire']] },
   { key: 'age', title: 'Quel âge avez-vous ?', sub: 'Le métabolisme évolue avec l’âge : votre plan en tient compte.', type: 'number', min: 18, max: 90, unit: 'ans' },
-  { key: 'menopause', when: (d) => d.sex === 'female' && Number(d.age) >= 38, title: 'Êtes-vous concernée par la ménopause ?', sub: 'Les changements hormonaux modifient le stockage des graisses : votre programme et vos guides s’y adaptent.', type: 'options', opts: [['peri', 'Oui, ça commence', 'Préménopause : cycles irréguliers, premiers symptômes'], ['post', 'Oui, je suis ménopausée', 'Depuis plus d’un an sans règles'], ['unsure', 'Je ne sais pas', 'Nous vous expliquons tout dans les guides'], ['no', 'Non, pas encore', '']] },
+  { key: 'menopause', when: (d) => d.track === 'menopause' || (d.sex === 'female' && Number(d.age) >= 38), title: 'Êtes-vous concernée par la ménopause ?', sub: 'Les changements hormonaux modifient le stockage des graisses : votre programme et vos guides s’y adaptent.', type: 'options', opts: [['peri', 'Oui, ça commence', 'Préménopause : cycles irréguliers, premiers symptômes'], ['post', 'Oui, je suis ménopausée', 'Depuis plus d’un an sans règles'], ['unsure', 'Je ne sais pas', 'Nous vous expliquons tout dans les guides'], ['no', 'Non, pas encore', '']] },
   { key: 'height', title: 'Quelle est votre taille ?', sub: 'En centimètres.', type: 'number', min: 130, max: 220, unit: 'cm' },
   { key: 'weight', title: 'Quel est votre poids actuel ?', sub: 'C’est votre point de départ. Personne d’autre ne le voit.', type: 'number', min: 35, max: 250, step: 0.1, unit: 'kg' },
   { key: 'target', when: (d) => d.goal !== 'maintain', title: 'Quel poids aimeriez-vous atteindre ?', sub: 'Choisissez un objectif qui vous ferait vraiment plaisir.', type: 'number', min: 35, max: 250, step: 0.1, unit: 'kg' },
-  {
-    key: 'info-target', type: 'info', icon: '✦',
-    title: (d) => d.goal === 'lose' ? (d.name ? L('{name}, perdre {kg} kg est un objectif atteignable.', { name: d.name, kg: kgFmt(Math.abs(Number(d.weight) - Number(d.target))) }) : L('Perdre {kg} kg : c’est un objectif atteignable.', { kg: kgFmt(Math.abs(Number(d.weight) - Number(d.target))) })) : L(d.goal === 'gain' ? 'Prendre du muscle, ça se construit repas après repas.' : 'Votre objectif est noté.'),
-    sub: (d) => L(d.goal === 'gain' ? 'NutriPilot ajuste vos calories et vos protéines à votre entraînement pour progresser sans prendre de gras inutile.' : 'NutriPilot ne vous demandera pas de tout supprimer. Il calcule un rythme qui respecte votre énergie, votre vie sociale et le plaisir de manger, puis vous guide repas après repas.'),
-  },
   { key: 'targetDate', when: (d) => d.goal !== 'maintain' && Number(d.target) !== Number(d.weight), title: 'Pour quand voulez-vous atteindre votre objectif ?', sub: 'Choisissez une date : calories, protéines et rythme seront calculés pour y arriver.', type: 'date', optional: true, skipLabel: 'Pas de date, à mon rythme' },
   { key: 'info-date', type: 'info', icon: '◎', when: (d) => !!d.targetDate && !!dateRate(d),
     title: (d) => L('Objectif {kg} kg le {date}.', { kg: kgFmt(Number(d.target)), date: new Date(`${d.targetDate}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' }) }),
     sub: (d) => { const r = dateRate(d); return r.capped ? L('Pour protéger votre santé, le rythme maximal est de {rate} kg par semaine : vous y arriverez vers le {date}. Votre plan est calculé sur ce rythme.', { rate: fmt(r.rate, 2), date: r.end.toLocaleDateString(locale(), { day: 'numeric', month: 'long' }) }) : L('Votre plan est calculé pour {rate} kg par semaine : calories, protéines et repas sont ajustés à cette date.', { rate: fmt(r.rate, 2) }); } },
   { key: 'activity', title: 'À quoi ressemble votre semaine ?', sub: 'Choisissez l’option la plus proche de votre quotidien.', type: 'options', opts: [[1.2, 'Plutôt assise', 'Bureau, voiture, peu de sport'], [1.375, 'Un peu active', '1 à 3 séances ou longues marches'], [1.55, 'Active', '3 à 5 séances par semaine'], [1.725, 'Très active', 'Sport ou métier physique au quotidien']] },
   { key: 'speed', when: (d) => d.goal === 'lose' && !d.targetDate, title: 'À quel rythme voulez-vous avancer ?', sub: 'Un rythme durable évite l’effet yo-yo.', type: 'options', opts: [[0.2, 'Tranquille', '≈ 0,2 kg / semaine · très facile à tenir'], [0.35, 'Régulier', '≈ 0,35 kg / semaine · recommandé'], [0.5, 'Soutenu', '≈ 0,5 kg / semaine · plus exigeant']] },
-  { key: 'trainPlace', title: 'Voulez-vous un programme d’entraînement ?', sub: 'Le sport accélère les résultats et protège vos muscles. Il est inclus.', type: 'options', opts: (d) => [['gym', 'Oui, en salle de sport', 'Machines, haltères, barre'], ['home', 'Oui, à la maison', 'Sans matériel, 30 minutes'], ...(d.track === 'muscle' ? [] : [['none', 'Pas pour l’instant', 'Je me concentre sur l’alimentation']])] },
+  { key: 'trainPlace', title: 'Voulez-vous un programme d’entraînement ?', sub: 'Le sport accélère les résultats et protège vos muscles. Il est inclus.', type: 'options', opts: [['gym', 'Oui, en salle de sport', 'Machines, haltères, barre'], ['home', 'Oui, à la maison', ''], ['outdoor', 'Dehors', ''], ['none', 'Pas pour l’instant', 'Je me concentre sur l’alimentation']] },
+  { key: 'trainEquipment', when: (d) => d.trainPlace === 'home', title: 'Avez-vous des haltères chez vous ?', type: 'options', opts: [['none', 'Non'], ['dumbbells', 'Haltères']] },
   { key: 'trainLevel', when: (d) => d.trainPlace && d.trainPlace !== 'none', title: 'Quel est votre niveau ?', sub: 'Vos séances partiront de là.', type: 'options', opts: [['beginner', 'Débutant(e)', 'Je découvre ou je reprends'], ['intermediate', 'Intermédiaire', 'Je m’entraîne depuis quelques mois'], ['advanced', 'Confirmé(e)', 'Plus d’un an de pratique régulière']] },
   { key: 'trainDays', when: (d) => d.trainPlace && d.trainPlace !== 'none', title: 'Combien de séances par semaine ?', sub: 'Mieux vaut moins de séances tenues que trop de séances abandonnées.', type: 'options', opts: [[2, '2 séances', 'L’essentiel'], [3, '3 séances', 'Recommandé'], [4, '4 séances ou plus', 'Pour progresser plus vite']] },
   { key: 'menoFocus', when: (d) => ['peri', 'post'].includes(d.menopause), title: 'Qu’est-ce qui vous gêne le plus en ce moment ?', sub: 'Votre espace Ménopause commencera par ce point.', type: 'options', opts: [['hot', 'Les bouffées de chaleur', 'Et les sueurs nocturnes'], ['sleep', 'Le sommeil', 'Réveils, nuits courtes'], ['belly', 'Le ventre qui s’arrondit', 'Le poids qui change de place'], ['mood', 'L’humeur et le stress', 'Irritabilité, fringales'], ['joints', 'Les articulations', 'Raideurs, douleurs'], ['fatigue', 'La fatigue', 'Moins d’énergie']] },
-  { key: 'muscleFocus', when: (d) => d.track === 'muscle', title: 'Quelle zone voulez-vous développer en priorité ?', sub: 'Votre programme mettra plus de volume sur cette zone.', type: 'options', opts: [['full', 'Tout le corps', 'Une silhouette équilibrée'], ['upper', 'Le haut du corps', 'Pectoraux, dos, épaules, bras'], ['lower', 'Le bas du corps', 'Jambes et fessiers']] },
+  { key: 'muscleFocus', when: (d) => d.goal === 'gain' && d.trainPlace !== 'none', title: 'Quelle zone voulez-vous développer en priorité ?', sub: 'Votre programme mettra plus de volume sur cette zone.', type: 'options', opts: [['full', 'Tout le corps', 'Une silhouette équilibrée'], ['upper', 'Le haut du corps', 'Pectoraux, dos, épaules, bras'], ['lower', 'Le bas du corps', 'Jambes et fessiers']] },
   { key: 'sessionLength', when: (d) => d.trainPlace && d.trainPlace !== 'none', title: 'Combien de temps par séance ?', sub: 'Vos séances tiendront dans ce temps, échauffement compris.', type: 'options', opts: [[30, '30 minutes', 'Court et efficace'], [45, '45 minutes', 'Le bon équilibre'], [60, '60 minutes ou plus', 'Pour un travail complet']] },
   { key: 'eatFocus', when: (d) => d.track === 'eat', title: 'Qu’aimeriez-vous améliorer en premier ?', sub: 'Vos conseils du jour commenceront par là.', type: 'options', opts: [['energy', 'Mon énergie', 'Moins de coups de fatigue'], ['sugar', 'Moins de sucre', 'Grignotage, boissons sucrées'], ['veg', 'Plus de légumes', 'Et plus de fibres'], ['cook', 'Cuisiner plus', 'Moins de plats préparés'], ['digestion', 'Ma digestion', 'Ballonnements, confort']] },
   { key: 'hungerTime', title: 'À quel moment avez-vous le plus faim ?', sub: 'Votre plan placera une collation ou un repas plus copieux à ce moment-là.', type: 'options', opts: [['morning', 'Le matin', 'Je me réveille affamé(e)'], ['afternoon', 'L’après-midi', 'Le fameux creux de 16 h'], ['evening', 'Le soir', 'Après le dîner, devant un écran'], ['steady', 'Pas de moment précis', 'Ma faim est assez régulière']] },
   { key: 'schedule', title: 'À quoi ressemblent vos journées ?', sub: 'Les horaires de vos repas et rappels s’y adapteront.', type: 'options', opts: [['office', 'Horaires réguliers', 'Bureau, école, journée classique'], ['shift', 'Horaires décalés', 'Nuits, gardes, rotations'], ['home', 'À la maison', 'Horaires flexibles'], ['move', 'Toujours en déplacement', 'Repas souvent à l’extérieur']] },
-  { key: 'tried', title: 'Qu’avez-vous déjà essayé ?', sub: 'Pour ne pas vous refaire vivre ce qui n’a pas marché.', type: 'options', opts: [['diets', 'Des régimes stricts', 'Et le poids est revenu'], ['apps', 'Des applis de comptage', 'Trop long, j’ai arrêté'], ['fasting', 'Le jeûne ou sauter des repas', 'Difficile à tenir'], ['nothing', 'Rien de structuré', 'C’est ma première vraie démarche']] },
-  { key: 'challenge', title: 'Qu’est-ce qui vous fait le plus craquer ?', sub: 'Votre tableau de bord mettra l’accent sur ce point.', type: 'options', opts: [['portions', 'Les portions', 'Je ne sais pas combien manger'], ['ideas', 'Les idées de repas', 'Je mange toujours la même chose'], ['snacking', 'Le grignotage', 'Surtout le soir ou entre les repas'], ['consistency', 'La régularité', 'Je commence puis j’abandonne'], ['restaurant', 'Les repas à l’extérieur', 'Restaurant, apéro, repas de famille']] },
-  {
-    key: 'info-why', type: 'info', icon: '♡',
-    title: (d) => d.name ? L('{name}, ce n’est pas un manque de volonté.', { name: d.name }) : L('Ce n’est pas un manque de volonté.'),
-    sub: (d) => {
-      const why = {
-        portions: 'Sans repères, on mange au jugé. NutriPilot vous montre la bonne portion en une photo, à chaque repas.',
-        ideas: 'Quand on ne sait pas quoi manger, on prend ce qui est rapide. NutriPilot vous propose votre prochain repas, adapté à votre journée.',
-        snacking: 'Le grignotage vient souvent de repas pas assez rassasiants. Votre plan priorise les protéines et les fibres qui calent vraiment.',
-        consistency: 'Les régimes trop stricts finissent par lâcher. NutriPilot ajuste le reste de la journée au lieu de tout interdire.',
-        restaurant: 'Une sortie ne ruine rien. Décrivez votre restaurant ou prenez votre assiette en photo : NutriPilot rééquilibre la suite.',
-      }[d.challenge];
-      return L(why || 'Il vous manquait simplement un plan clair, repas après repas. C’est exactement ce que nous construisons maintenant.');
-    },
-  },
   { key: 'diet', title: 'Comment aimez-vous manger ?', sub: 'Vos recettes et suggestions suivront ce style.', type: 'options', opts: [['balanced', 'De tout', 'Aucune règle particulière'], ['mediterranean', 'Méditerranéen', 'Légumes, huile d’olive, poisson'], ['high-protein', 'Riche en protéines', 'Pour être rassasié(e) plus longtemps'], ['pescatarian', 'Pescétarien', 'Poisson, sans viande'], ['vegetarian', 'Végétarien', 'Sans viande ni poisson']] },
   { key: 'allergies', title: 'Des aliments à éviter ?', sub: 'Allergies, intolérances ou simplement ce que vous n’aimez pas. Laissez vide si rien.', type: 'text', optional: true, placeholder: 'Ex. arachides, lactose, champignons…' },
   { key: 'mealsPerDay', title: 'Combien de repas par jour ?', sub: (d) => L('Recommandé pour votre objectif : {n}. Vous pouvez choisir autre chose, votre plan suivra votre rythme.', { n: L(d.goal === 'lose' ? '3 repas + 1 collation' : d.goal === 'gain' ? '3 repas + 1 collation' : '3 repas') }), type: 'options', opts: (d) => [[2, '2 repas', 'Simple et efficace'], [3, '3 repas', 'Le classique'], [4, '3 repas + 1 collation', 'Pour éviter les fringales']].map((o) => ((d.goal === 'maintain' ? 3 : 4) === o[0] ? [o[0], o[1], 'Recommandé pour votre objectif'] : o)) },
@@ -1513,8 +1536,9 @@ function onboardingInput(step) {
 function onboarding() {
   const step = onboardingSteps[onboardingState.step];
   const data = onboardingState.data;
-  const percent = ((onboardingState.step + 1) / onboardingSteps.length) * 100;
-  const isLast = onboardingState.step === onboardingSteps.length - 1;
+  const visible = onboardingSteps.map((_, index) => index).filter(index => stepVisible(index));
+  const percent = ((visible.indexOf(onboardingState.step) + 1) / visible.length) * 100;
+  const isLast = moveStep(1) >= onboardingSteps.length;
   const body = step.type === 'info'
     ? `<div class="question info-step"><div class="info-icon">${esc(step.icon || '✦')}</div><h1>${esc(stepText(step.title, data))}</h1><p>${esc(stepText(step.sub, data))}</p></div>`
     : `<div class="question"><h1>${esc(stepText(step.title, data))}</h1><p>${esc(stepText(step.sub, data))}</p>${onboardingInput(step)}</div>`;
@@ -1525,7 +1549,7 @@ function onboarding() {
       <div class="quote-card"><b>${L('Quelques questions. Un plan fait pour vous.')}</b><p>${L('Vos réponses servent uniquement à construire votre programme.')}</p></div>
     </aside>
     <main class="onboard-main">
-      <div class="ob-top"><button class="back" data-ob-back ${onboardingState.step === 0 ? 'style="visibility:hidden"' : ''} aria-label="${L('Retour')}">←</button><div class="progress-steps"><i style="width:${percent}%"></i></div><small class="ob-percent">${Math.round(percent)} %</small>${langChip()}</div>
+      <div class="ob-top"><button class="back" data-ob-back ${moveStep(-1) < 0 ? 'style="visibility:hidden"' : ''} aria-label="${L('Retour')}">←</button><div class="progress-steps"><i style="width:${percent}%"></i></div><small class="ob-percent">${Math.round(percent)} %</small>${langChip()}</div>
       ${body}
       <div class="nextbar"><button class="btn btn-primary btn-wide" data-ob-next>${isLast ? L('Créer mon programme') : L('Continuer')}</button></div>
     </main>
@@ -2179,8 +2203,15 @@ function helloScreen() {
   </div>`;
 }
 
+const BASICS_OBJECTIVES = [
+  ['lose', 'lose', 'Perdre du poids'], ['gain', 'muscle', 'Prendre du muscle'],
+  ['maintain', 'eat', 'Me sculpter sans changer de poids'], ['eat', 'eat', 'Manger mieux'],
+  ['menopause', 'menopause', 'Ménopause & 40+'],
+];
+
 function basicsScreen() {
   const d = state.profile || {};
+  const selected = state.basicsFilled?.goal ? d.goal : state.basicsFilled?.track ? d.track : '';
   return `<div class="welcome light">
     <div class="welcome-inner">
       <div class="ob-top"><button class="back" data-go="hello" aria-label="←">←</button>${logo()}</div>
@@ -2188,6 +2219,10 @@ function basicsScreen() {
       <div class="basics-form">
         <label class="field"><span>${esc(t('name'))}</span><input id="b-name" type="text" autocomplete="given-name" placeholder="${esc(t('namePh'))}" value="${esc(d.name || '')}"></label>
         <label class="field"><span>${esc(t('age'))}</span><div class="unit-input"><input id="b-age" type="number" inputmode="numeric" min="18" max="90" value="${esc(state.basicsFilled?.age ? d.age || '' : '')}"><i>${({ fr: 'ans', en: 'yrs', es: 'años', pt: 'anos', de: 'J.', it: 'anni', nl: 'jr', pl: 'lat', tr: 'yaş', ja: '歳', ko: '세', zh: '岁', ar: 'سنة', id: 'thn' })[lang()]}</i></div></label>
+        <label class="field"><span>${L('Quel est votre objectif principal ?')}</span><select id="b-objective" required>
+          <option value="" disabled ${selected ? '' : 'selected'}>${L('Choisissez une option.')}</option>
+          ${BASICS_OBJECTIVES.map(([id, , label]) => `<option value="${id}" ${selected === id ? 'selected' : ''}>${L(label)}</option>`).join('')}
+        </select></label>
         <div class="basics-optional" id="b-optional">
           <label class="field"><span>${esc(t('weight'))}</span><div class="unit-input"><input id="b-weight" type="number" inputmode="decimal" min="35" max="250" step="0.1" value="${esc(state.basicsFilled?.weight ? d.weight || '' : '')}"><i>kg</i></div></label>
           <label class="field"><span>${esc(t('height'))}</span><div class="unit-input"><input id="b-height" type="number" inputmode="numeric" min="130" max="220" value="${esc(state.basicsFilled?.height ? d.height || '' : '')}"><i>cm</i></div></label>
@@ -2222,13 +2257,19 @@ function startQuiz(chosen) {
     ? Object.fromEntries(Object.entries(state.profile).filter(([k]) => state.basicsFilled?.[k]))
     : state.profile;
   const data = { ...source };
-  if (chosen) {
+  const goal = { lose: 'lose', muscle: 'gain', menopause: 'maintain', eat: 'maintain' }[chosen];
+  const skip = Object.keys(state.basicsFilled || {}).filter((key) => state.basicsFilled[key]);
+  if (goal) {
+    if (data.goal !== goal) {
+      delete data.target;
+      delete data.targetDate;
+      delete data.speed;
+    }
     data.track = chosen;
-    if (chosen === 'lose' || chosen === 'menopause') data.goal = 'lose';
-    else if (chosen !== state.profile.track) delete data.goal;
-    if (chosen === 'menopause') data.sex = 'female';
+    data.goal = goal;
+    skip.push('goal');
   }
-  onboardingState = { step: 0, data, skip: Object.keys(state.basicsFilled || {}).filter((k) => state.basicsFilled[k]) };
+  onboardingState = { step: 0, data, skip, track: goal ? chosen : '' };
   if (!stepVisible(0)) onboardingState.step = moveStep(1);
   state.onboarding = state.premium ? state.onboarding : false;
   track('SelectTrack', { track: chosen || '' });
@@ -2246,7 +2287,7 @@ function startSaving() {
       state.basicsDone = true;
       saveState(false);
       // v10 — the path that converts: questionnaire → "your plan is ready" → plans (exploring stays one tap away).
-      if (!state.premium && !state.onboarding) return startQuiz(FOCUS_TRACK[state.focus] || '');
+      if (!state.premium && !state.onboarding) return startQuiz(state.basicsFilled?.track ? state.profile.track : FOCUS_TRACK[state.focus] || '');
       return nav('hub');
     }
     render();
@@ -2493,7 +2534,9 @@ function dateFr(date, withYear = false) {
 // Weekly rate needed to reach the target by the chosen date, kept inside safe limits (loss ≤ 1 % of body weight and ≤ 1 kg; gain ≤ 0.5 kg).
 function dateRate(d) {
   const w = Number(d.weight), t = Number(d.target); if (!d.targetDate || !w || !t || w === t) return null;
-  const weeks = Math.max(1, (new Date(`${d.targetDate}T12:00:00`) - Date.now()) / (7 * 86400000));
+  const when = new Date(`${d.targetDate}T12:00:00`);
+  if (!Number.isFinite(when.getTime()) || d.targetDate <= todayKey()) return null;
+  const weeks = Math.max(1, (when - Date.now()) / (7 * 86400000));
   const need = Math.abs(w - t) / weeks; const max = t < w ? Math.min(1, w * 0.01) : 0.5; const min = 0.1;
   const rate = Math.round(Math.min(max, Math.max(min, need)) * 100) / 100; const capped = need > max;
   return { rate, capped, end: new Date(Date.now() + Math.ceil(Math.abs(w - t) / rate) * 7 * 86400000) };
@@ -2615,7 +2658,7 @@ const modTitle = (m) => L(m.title || m.name);
 // Local, language-neutral artwork: no external image requests or layout shifts.
 function moduleArtwork(m) {
   if (!MODULES.some((item) => item.id === m.id)) return '';
-  const photo = ['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'sleep'].includes(m.id);
+  const photo = ['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'sleep', 'nutrients', 'supplements'].includes(m.id);
   return `<span class="module-art" aria-hidden="true"><img src="/artwork/${m.id}.${photo ? 'webp' : 'svg'}" width="${photo ? 600 : 480}" height="${photo ? 600 : 240}" alt="" loading="lazy" decoding="async"></span>`;
 }
 const MODULE_ROUTES = {
@@ -3377,10 +3420,10 @@ let commandInertBefore = false;
 let commandIndex = 0;
 function missionControl() {
   const catalog = MV();
-  const id = ['nutrition','training','sleep'].includes(missionFocus) ? missionFocus : 'nutrition';
-  const m = moduleById(id);
-  const value = id === 'nutrition' ? catalog.r : id === 'training' ? catalog.e : SLEEP_NIGHTS.length;
-  const unit = id === 'nutrition' ? 'recettes' : id === 'training' ? 'exercices' : 'nuits';
+  const m = moduleById(missionFocus) || moduleById('nutrition');
+  const id = m.id;
+  const readings = { nutrition: [catalog.r, 'recettes'], training: [catalog.e, 'exercices'], sleep: [SLEEP_NIGHTS.length, 'nuits'] };
+  const [value, unit] = readings[id] || [m.features.length, 'Fonctionnalités'];
   return `<section class="mission-control focus-${id}" aria-labelledby="mission-heading">
     <div class="mission-intro"><span class="orbit-eyebrow"><i></i>NUTRIPILOT / ${L('Aujourd’hui')}</span><h1 id="mission-heading">${L('Votre quotidien, réinventé.')}</h1><p>${L('Un objectif. Des actions connectées.')}</p>
       <div class="mission-launch"><button class="btn btn-lime" data-go="${m.route}">${L('Découvrir')} ${L(m.name)}${icon('chevron')}</button><button class="mission-command" data-open-command aria-label="${L('Changer d’espace')}">${icon('grid')}<span>${L('Changer d’espace')}</span></button></div>
@@ -3556,13 +3599,12 @@ function ecosystemPromise() {
   </section>`;
 }
 function discoveryHero(kind = 'apps') {
-  const primary = moduleById(state.profile?.track === 'menopause' ? 'menopause' : state.profile?.track === 'muscle' ? 'training' : 'nutrition');
   const v = MV();
   return `<section class="discovery-hero" aria-labelledby="discovery-title">
     <div class="discovery-copy"><span class="orbit-eyebrow"><i></i> NUTRIPILOT / ${L(kind === 'home' ? 'Aujourd’hui' : 'Votre parcours')}</span>
       <h1 id="discovery-title">${L('Votre routine, une nouvelle dimension.')}</h1>
       <p>${L('Nutrition, mouvement, équilibre. Un parcours qui vous ressemble.')}</p>
-      <div class="discovery-actions"><button class="btn btn-lime" data-go="${primary.route}">${L('Découvrir')} ${L(primary.name)} ${icon('chevron')}</button><button class="discovery-secondary" data-go="${kind === 'home' ? 'modules' : 'app'}">${L(kind === 'home' ? 'Tous vos espaces' : 'Aujourd’hui')}${icon('chevron')}</button></div>
+      <div class="discovery-actions"><button class="btn btn-lime" data-go="modules" data-scroll="discovery-library">${L('Découvrir l’écosystème de santé')} ${icon('chevron')}</button><button class="discovery-secondary" data-go="${kind === 'home' ? 'modules' : 'app'}">${L(kind === 'home' ? 'Tous vos espaces' : 'Aujourd’hui')}${icon('chevron')}</button></div>
       <div class="discovery-proof"><span><b>${v.r}</b>${L('recettes')}</span><span><b>${v.e}</b>${L('exercices')}</span><span><b>${String(MODULES.length).padStart(2,'0')}</b>${L('Modules')}</span></div>
     </div>
     ${constellationMap()}
@@ -3639,7 +3681,7 @@ function modulesScreen() {
     ${appHeader('Mes apps')}<div class="screen">
       ${discoveryHero()}
       ${ecosystemPromise()}
-      <section class="discovery-library" aria-label="${esc(L('Tous vos espaces'))}">
+      <section class="discovery-library" id="discovery-library" aria-label="${esc(L('Tous vos espaces'))}">
         <div class="discovery-library-head"><div><span class="orbit-eyebrow">02 / ${L('Modules')}</span><h2>${L('Les essentiels, connectés.')}</h2></div><label class="search-box">${icon('search')}<input id="global-search" type="search" placeholder="${L('Rechercher une recette, un exercice, un nutriment…')}" aria-label="${L('Rechercher une recette, un exercice, un nutriment…')}" autocomplete="off"></label></div><div id="gs-results"></div>
         ${discoveryFilters()}
         ${mine.length && discoveryFilter === 'all' ? `<section class="discovery-group"><div class="section-label"><h3>${L('Accès rapide')}</h3></div><div class="app-grid">${mine.map(m => appIcon(m,true)).join('')}</div></section>` : ''}
@@ -4173,9 +4215,14 @@ function missionList() {
   const list = [
     ['fork', 'Enregistrer un repas', state.meals.some((m) => m.day === todayKey()), 'add'],
     ['drop', 'Atteindre mon objectif d’eau', waterToday() >= waterGoal(), 'water'],
-    ['sparkle', 'Atteindre 80 % de mes protéines', t.protein >= p.protein * 0.8, 'planner'],
+    ['sparkle', 'Atteindre 80 % de mes protéines', Number(p.protein) > 0 && t.protein >= p.protein * 0.8, 'planner'],
   ];
-  if (hasFeature('training') && todaySession()) list.push(['dumbbell', 'Faire ma séance du jour', doneOn(todayKey()), 'training']);
+  const session = hasFeature('training') ? todaySession() : null;
+  if (session) {
+    const programId = currentProgram().id;
+    const done = (state.workoutLog || []).some(w => w.day === todayKey() && w.programId === programId && w.sessionId === session.id);
+    list.push(['dumbbell', 'Faire ma séance du jour', done, 'training']);
+  }
   if (hasFeature('menopause') && (p.track === 'menopause' || (p.menopause && p.menopause !== 'no'))) list.push(['flower', 'Remplir mon journal ménopause', Boolean(state.menoLog?.[todayKey()] && Object.keys(state.menoLog[todayKey()]).length), 'menopause']);
   list.push(['check', 'Faire mon check-in', Boolean(state.checkins[todayKey()]?.energy), 'checkin']);
   return list;
@@ -4187,7 +4234,7 @@ function dailyMissions() {
   const c = 2 * Math.PI * 20;
   return `<section class="missions">
     <div class="missions-head"><svg viewBox="0 0 48 48" class="mi-ring"><circle cx="24" cy="24" r="20" class="mit"/><circle cx="24" cy="24" r="20" class="miv" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - done / list.length)).toFixed(1)}"/><text x="24" y="28" text-anchor="middle">${done}/${list.length}</text></svg><div><b>${L('Missions du jour')}</b><small>${done === list.length ? L('Journée parfaite. Bravo !') : L('Petites actions, gros résultats.')}</small></div></div>
-    <div class="mission-list">${list.map(([ico, label, ok, go]) => `<button class="mission ${ok ? 'ok' : ''}" ${go === 'add' ? 'data-open-add' : go === 'water' ? 'data-water="250"' : go === 'checkin' ? 'data-scroll="checkin"' : `data-go="${go}"`}><span class="mi-ico">${ok ? icon('check') : icon(ico)}</span><span>${L(label)}</span></button>`).join('')}</div>
+    <div class="mission-list">${list.map(([ico, label, ok, go]) => `<button class="mission ${ok ? 'ok' : ''}" ${go === 'add' ? 'data-open-add' : go === 'water' ? 'data-water="250"' : go === 'checkin' ? 'data-scroll="checkin"' : `data-go="${go}"`} ${ok ? 'disabled' : ''}><span class="mi-ico">${ok ? icon('check') : icon(ico)}</span><span>${L(label)}</span><b class="mission-xp">+${XP.mission} XP</b></button>`).join('')}</div>
   </section>`;
 }
 
@@ -4479,22 +4526,23 @@ function badgeList() {
   const workouts = (state.workoutLog || []).length;
   const lost = startWeight() - lastWeight();
   const waterDays = Object.entries(state.water || {}).filter(([, v]) => v >= waterGoal()).length;
+  const earned = new Set(mergeEarnedBadges(state.achievements));
   return [
-    ['🥇', 'Premier repas', state.meals.length >= 1],
-    ['🔥', 'Série 3 jours', streak() >= 3],
-    ['🏆', 'Série 7 jours', streak() >= 7],
-    ['👑', 'Série 30 jours', streak() >= 30],
-    ['📸', '5 scans', state.scanCount >= 5],
-    ['🗓️', 'Plan 7 jours', (state.weekPlan || []).length >= 7],
-    ['💧', 'Hydratation 7 jours', waterDays >= 7],
-    ['💪', 'Première séance', workouts >= 1],
-    ['🏋️', '10 séances', workouts >= 10],
-    ['🚀', '50 séances', workouts >= 50],
-    ['📉', '−1 kg', state.profile.goal === 'lose' && lost >= 1],
-    ['🎯', '−5 kg', state.profile.goal === 'lose' && lost >= 5],
-    ['♡', '3 recettes favorites', (state.recipeFavorites || []).length >= 3],
-    ['🍽️', '50 repas suivis', state.meals.length >= 50],
-  ];
+    ['🥇', 'Premier repas', state.meals.length >= 1, 'first-meal'],
+    ['🔥', 'Série 3 jours', streak() >= 3, 'streak-3'],
+    ['🏆', 'Série 7 jours', streak() >= 7, 'streak-7'],
+    ['👑', 'Série 30 jours', streak() >= 30, 'streak-30'],
+    ['📸', '5 scans', state.scanCount >= 5, 'scans-5'],
+    ['🗓️', 'Plan 7 jours', (state.weekPlan || []).length >= 7, 'plan-7'],
+    ['💧', 'Hydratation 7 jours', waterDays >= 7, 'water-7'],
+    ['💪', 'Première séance', workouts >= 1, 'first-workout'],
+    ['🏋️', '10 séances', workouts >= 10, 'workouts-10'],
+    ['🚀', '50 séances', workouts >= 50, 'workouts-50'],
+    ['📉', '−1 kg', state.profile.goal === 'lose' && lost >= 1, 'weight-loss-1'],
+    ['🎯', '−5 kg', state.profile.goal === 'lose' && lost >= 5, 'weight-loss-5'],
+    ['♡', '3 recettes favorites', (state.recipeFavorites || []).length >= 3, 'favorites-3'],
+    ['🍽️', '50 repas suivis', state.meals.length >= 50, 'meals-50'],
+  ].map(([ico, label, eligible, id]) => [ico, label, eligible || earned.has(id), id]);
 }
 // ── Evolution: ranks (Cadet → Legend) and monthly stages, computed only from what the person already logs.
 const RANKS = [
@@ -4506,18 +4554,26 @@ const RANKS = [
   { id: 'legend', name: 'Légende', xp: 75000, c1: '#eafcff', c2: '#1c3b4a', glow: '#7ef9ff', wings: 3, crown: 2 },
 ];
 const STAGES = [['Bronze', 300, '#e08a4c', '#4a220c'], ['Argent', 1000, '#dfe7ee', '#46525e'], ['Or', 2000, '#ffd36b', '#5a3a07'], ['Platine', 3500, '#9ff3ea', '#174a4a'], ['Diamant', 5000, '#bfe9ff', '#13324f']];
-const XP_RULES = [['Noter un repas', 10], ['Terminer une séance', 40], ['Journée dans l’objectif de calories', 25], ['Nuit de sommeil notée', 10], ['Série de 7 jours', 150]];
+const XP_RULES = [
+  ['Noter un repas', XP.meal], ['Terminer une séance', XP.workout],
+  ['Journée dans l’objectif de calories', XP.calories], ['Nuit de sommeil notée', XP.sleep],
+  ['Série de 7 jours', XP.streak], ['Terminer une mission du jour', XP.mission],
+];
+function currentXpLedger() {
+  return collectXp(state.xpLedger, {
+    meals: state.meals,
+    workouts: state.workoutLog,
+    sleep: Object.entries(state.sleepLog || {}).filter(([, e]) => sleepDuration(e)).map(([day]) => day),
+    missions: state.onboarding ? missionList().filter(([, , done]) => done).map(([, , , route]) => route) : [],
+    goal: Number(state.profile?.dailyKcal),
+    today: todayKey(),
+    nextDay: day => addDaysFrom(day, 1),
+  });
+}
 function xpByDay() {
-  const out = {}; const add = (d, n) => { if (d) out[d] = (out[d] || 0) + n; };
-  const perDay = {}; for (const m of state.meals || []) perDay[m.day] = (perDay[m.day] || 0) + 1;
-  for (const [d, n] of Object.entries(perDay)) add(d, Math.min(n, 6) * 10);
-  for (const w of state.workoutLog || []) add(w.day, 40);
-  for (const [d, e] of Object.entries(state.sleepLog || {})) if (sleepDuration(e)) add(d, 10);
-  const goal = Number(state.profile?.dailyKcal) || 0;
-  if (goal) for (const d of Object.keys(perDay)) { const k = totals(d).kcal; if (k && Math.abs(k - goal) <= goal * 0.1) add(d, 25); }
-  const days = Object.keys(perDay).sort(); let run = 0, prev = '';
-  for (const d of days) { run = prev && addDaysFrom(prev, 1) === d ? run + 1 : 1; if (run % 7 === 0) add(d, 150); prev = d; }
-  return out;
+  const today = todayKey();
+  return Object.fromEntries(Object.entries(currentXpLedger()).filter(([day]) => day <= today).map(([day, awards]) =>
+    [day, Object.values(awards).reduce((total, amount) => total + amount, 0)]));
 }
 function addDaysFrom(day, n) { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + n); return todayKey(d); }
 function evolution() {
@@ -4557,7 +4613,7 @@ function evolutionCard() {
 function fmtInt(n) { return Math.round(n).toLocaleString(locale()); }
 function evolutionScreen() {
   const e = evolution(); const r = RANKS[e.rank]; const nx = e.next;
-  const pct = nx ? Math.max(2, Math.min(100, ((e.total - r.xp) / (nx.xp - r.xp)) * 100)) : 100;
+  const pct = nx ? clamp((e.total - r.xp) / (nx.xp - r.xp) * 100, 0, 100) : 100;
   const monthName = new Date().toLocaleDateString(locale(), { month: 'long' });
   const stageNext = STAGES[e.stage + 1];
   const head = `<div class="app-head"><div class="app-head-row"><button class="icon-btn" data-nav-back aria-label="${L('Retour')}">${icon('back')}</button><h1>${L('Évolution')}</h1><span></span></div></div>`;
@@ -4572,7 +4628,7 @@ function evolutionScreen() {
   const stageView = `<div class="evo-hero evo-month"><span class="evo-hud">${esc(monthName.toUpperCase())}</span><span class="evo-live"><i></i>LIVE</span>
       <div class="evo-crest">${e.stage >= 0 ? stageMedal(STAGES[e.stage], 170) : `<div class="evo-empty">${stageMedal(STAGES[0], 170)}</div>`}</div>
       <b class="evo-rank">${e.stage >= 0 ? L(STAGES[e.stage][0]) : L('Pas encore de médaille')}</b>
-      <div class="evo-xp"><b>${fmtInt(e.monthXp)}</b><small>${L('XP ce mois-ci')}</small><div class="evo-bar"><i style="width:${stageNext ? Math.max(2, Math.min(100, e.monthXp / stageNext[1] * 100)) : 100}%"></i></div>
+      <div class="evo-xp"><b>${fmtInt(e.monthXp)}</b><small>${L('XP ce mois-ci')}</small><div class="evo-bar"><i style="width:${stageNext ? clamp(e.monthXp / stageNext[1] * 100, 0, 100) : 100}%"></i></div>
         <div class="evo-ends"><span>${e.stage >= 0 ? L(STAGES[e.stage][0]) : '0'}</span><span>${stageNext ? `${L(stageNext[0])} · ${fmtInt(stageNext[1])}` : L('Médaille maximale')}</span></div><p>${L('Le compteur du mois repart à zéro le 1er. Votre grade, lui, ne redescend jamais.')}</p></div></div>
     <div class="section-label"><h3>${L('Médailles de {m}', { m: monthName })}</h3></div>
     <div class="evo-medals">${STAGES.map((st, k) => `<div class="${k > e.stage ? 'lock' : ''}">${stageMedal(st)}<span>${L(st[0])}</span><small>${fmtInt(st[1])}</small></div>`).join('')}</div>`;
@@ -4934,12 +4990,13 @@ function plansScreen() {
 // programme recommended for her, a live scanner demo, projection), with one clear next step.
 let missionMenu = null;
 function missionDay(p) {
-  const key = `${p.dailyKcal}|${p.diet}|${p.track}|${lang()}`;
+  const cuisines = planCuisines();
+  const key = JSON.stringify([todayKey(), p.dailyKcal, p.diet, p.allergies, p.track, p.cooking, p.mealsPerDay, cuisines, lang()]);
   if (missionMenu?.key === key) return missionMenu.meals;
   const used = new Set();
-  const meals = (SLOT_PLANS[3]).map(([type, label, part]) => {
+  const meals = (SLOT_PLANS[p.mealsPerDay] || SLOT_PLANS[3]).map(([type, label, part]) => {
     const target = Number(p.dailyKcal || 1700) * part;
-    const r = rankRecipes(type, target, used)[0];
+    const r = rankRecipes(type, target, used, cuisines)[0];
     if (!r) return null;
     used.add(r.id);
     return scaledMeal(r, target, label);
@@ -5001,7 +5058,8 @@ function auraAfterRender() {
   if (AURA_REDUCED || !('IntersectionObserver' in window)) return;
   auraObserver?.disconnect();
   auraObserver = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('aura-in'); auraObserver.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
-  $$('.mx-card, .mx-tracks, .mx-final, .aura-demo, .aura-tech').forEach((el, i) => { if (el.getBoundingClientRect().top > innerHeight * 0.9) { el.classList.add('aura-pre'); el.style.setProperty('--d', `${(i % 3) * 60}ms`); auraObserver.observe(el); } });
+  // Keep goal buttons stationary when scrolling to them with touch, pointer or keyboard.
+  $$('.mx-card, .mx-final, .aura-demo, .aura-tech').forEach((el, i) => { if (el.getBoundingClientRect().top > innerHeight * 0.9) { el.classList.add('aura-pre'); el.style.setProperty('--d', `${(i % 3) * 60}ms`); auraObserver.observe(el); } });
 }
 // Live, honest demo of the copilot for people who haven't subscribed yet: it replays what the real
 // feature does with the person's own plan (no invented results).
@@ -5071,14 +5129,34 @@ function nexusSheet(id) {
   </div>`;
 }
 
+const HOME_PREVIEW_TABS = ['nutrition', 'training', 'sleep'];
+function missionPreview(profile, meals) {
+  const m = moduleById(missionFocus) || moduleById('nutrition');
+  let content;
+  if (m.id === 'nutrition') {
+    content = `<div class="mx-meals">${meals.map(meal => `<button class="mx-meal" data-recipe-id="${esc(meal.recipeId)}"><span class="mm-flag">${CUISINE_FLAG[meal.cuisine] || '🍽️'}</span><span class="mm-txt"><small>${L(meal.type)}</small><b>${esc(L(meal.name))}</b></span><span class="mm-kcal"><b>${fmt(meal.kcal)}</b><small>kcal · ${meal.protein} g P</small></span></button>`).join('')}</div>`;
+  } else if (m.id === 'training') {
+    const program = findProgram(recommendedProgramId(profile)) || WORKOUT_PROGRAMS[0];
+    const exercises = (program?.sessions?.[0]?.ex || []).slice(0, 4);
+    content = `<div class="mt-body"><div class="mt-anim">${exAnim(exercises[0]?.[0] || 'squat')}</div>
+      <ol class="mt-list">${exercises.map(([id, sets, reps]) => `<li><b>${esc(exName(id))}</b><span>${sets} × ${esc(L(String(reps)))}</span></li>`).join('')}</ol></div>`;
+  } else if (m.id === 'sleep') {
+    content = `<ol class="mx-preview-details">${SLEEP_NIGHTS.slice(0, 3).map(([title], i) => `<li><span>${i + 1}</span><b>${L(title)}</b></li>`).join('')}</ol>`;
+  } else {
+    content = `<ol class="mx-preview-details">${m.features.map((label, i) => `<li><span>${i + 1}</span><b>${L(label, MV())}</b></li>`).join('')}</ol>`;
+  }
+  const title = m.id === 'nutrition' ? 'Votre menu d’aujourd’hui' : m.id === 'training' ? 'Votre séance du jour' : m.title;
+  return `<section class="mx-card mx-preview ${m.tone}" id="mission-preview" data-preview-module="${m.id}" aria-labelledby="mission-preview-title" tabindex="-1">
+    <div class="mx-title"><span class="mx-ico ${m.tone}">${icon(m.icon)}</span><div><small>${L('Aperçu')} · ${L(m.short)}</small><h2 id="mission-preview-title">${L(title)}</h2></div></div>
+    ${content}
+    ${['scanner', 'coach'].includes(m.id) && config.ai === false ? `<p class="fine">${L('Analyses momentanément en pause')}</p>` : ''}
+    <button class="btn btn-glass btn-wide" data-go="${m.route}">${L('Découvrir')} ${L(m.name)}${icon('chevron')}</button>
+  </section>`;
+}
 function missionScreen() {
   const p = state.profile || {};
   const proj = p.goalSet && p.weight && p.target && Number(p.target) !== Number(p.weight) ? projection(p) : null;
   const meals = missionDay(p);
-  const total = meals.reduce((t, m) => ({ kcal: t.kcal + m.kcal, protein: t.protein + m.protein }), { kcal: 0, protein: 0 });
-  const prog = findProgram(recommendedProgramId(p)) || WORKOUT_PROGRAMS[0];
-  const session = prog?.sessions?.[0];
-  const exs = (session?.ex || []).slice(0, 4);
   const v = MV();
   const left = freeScansLeft();
   const tracks = t('tracks');
@@ -5090,19 +5168,7 @@ function missionScreen() {
       ${nexusHub()}
       ${missionControl()}
 
-      <section class="mx-card mx-menu">
-        <div class="mx-title"><span class="mx-ico m-nut">${icon('fork')}</span><div><small>${L('Plan alimentaire sur mesure')}</small><h2>${L('Aperçu')} · ${L('Votre menu d’aujourd’hui')}</h2></div><em>${L('Selon votre profil')}</em></div>
-        <div class="mx-meals">${meals.map((m) => `<button class="mx-meal" data-recipe-id="${esc(m.recipeId)}"><span class="mm-flag">${CUISINE_FLAG[m.cuisine] || '🍽️'}</span><span class="mm-txt"><small>${L(m.type)}</small><b>${esc(L(m.name))}</b></span><span class="mm-kcal"><b>${fmt(m.kcal)}</b><small>kcal · ${m.protein} g P</small></span></button>`).join('')}</div>
-        <div class="mx-sum">${icon('check')}<span>${L('{k} kcal et {p} g de protéines : exactement votre repère, avec la cuisine que vous aimez.', { k: fmt(total.kcal), p: total.protein })}</span></div>
-      </section>
-
-      ${session ? `<section class="mx-card mx-train">
-        <div class="mx-title"><span class="mx-ico m-train">${icon('dumbbell')}</span><div><small>${L('Coach sportif personnel')}</small><h2>${L('Votre séance du jour')}</h2></div><em>${esc(L(prog.name))}</em></div>
-        <div class="mt-body">
-          <div class="mt-anim">${exAnim(exs[0]?.[0] || 'squat')}</div>
-          <ol class="mt-list">${exs.map(([id, sets, reps]) => `<li><b>${esc(exName(id))}</b><span>${sets} × ${esc(L(String(reps)))}</span></li>`).join('')}</ol>
-        </div>
-      </section>` : ''}
+      ${missionPreview(p, meals)}
 
       ${copilotDemo(meals)}
 
@@ -5115,8 +5181,8 @@ function missionScreen() {
         <button class="btn btn-glass btn-wide" data-open-add>${icon('camera')} ${left > 0 ? L('Essayer maintenant · {n} offertes', { n: left }) : L('Scanner un code-barres')}</button>
       </section>
 
-      <section class="mx-card mx-grid">
-        ${[['flower', 'm-meno', 'Programme Ménopause 40+', '8 semaines guidées'], ['moon', 'm-sleep', 'Sommeil & anti-stress', 'Respirations guidées'], ['leaf', 'm-vit', 'Vitamines & minéraux', 'Ce qui manque à votre assiette'], ['coach', 'm-coach', config.ai===false?'Coach':'Coach 24 h/24', config.ai===false?'Analyses momentanément en pause':'Une réponse à toute heure']].map(([ic, tone, ti, sub]) => `<div class="mg-item ${tone}"><span class="mx-ico ${tone}">${icon(ic)}</span><b>${L(ti)}</b><small>${L(sub)}</small></div>`).join('')}
+      <section class="mx-card mx-grid mx-preview-options" aria-label="${L('Tous vos espaces')}">
+        ${MODULES.filter(m => !HOME_PREVIEW_TABS.includes(m.id)).map(m => `<button class="mg-item ${m.tone}" data-mission-focus="${m.id}" aria-pressed="${missionFocus === m.id}">${moduleArtwork(m)}<span><b>${L(m.name)}</b><small>${L(m.sub, v)}</small></span>${icon('chevron')}</button>`).join('')}
       </section>
 
       <section class="mx-tracks">
@@ -6377,7 +6443,8 @@ function findProgram(id) { return allPrograms().find((x) => x.id === id); }
 
 function recommendedProgramId(p = state.profile || {}) {
   if (p.track === 'menopause') return p.trainPlace === 'gym' ? 'meno-gym' : 'meno-home';
-  if (p.trainPlace === 'home') return Number(p.trainDays) >= 4 ? 'home-db-4' : p.goal === 'lose' ? 'home-burn-3' : 'home-full-3';
+  if (p.trainPlace === 'outdoor') return 'outdoor-3';
+  if (p.trainPlace === 'home') return p.trainEquipment === 'dumbbells' && Number(p.trainDays) >= 4 ? 'home-db-4' : p.goal === 'lose' ? 'home-burn-3' : 'home-full-3';
   if (p.trainPlace === 'gym') {
     if (p.muscleFocus === 'lower' && p.trainLevel !== 'advanced') return 'gym-glutes-3';
     if (p.muscleFocus === 'upper' && p.trainLevel !== 'beginner') return 'gym-upper-focus';
@@ -7734,7 +7801,7 @@ function goalSet() {
   return Boolean(p.goalSet || (state.onboarding && !p.estimated && Number(p.target)));
 }
 function goalKind(weight, target) {
-  const diff = Number(target) - Number(weight);
+  const diff = round1(Number(target) - Number(weight));
   return Math.abs(diff) < 0.5 ? 'maintain' : diff < 0 ? 'lose' : 'gain';
 }
 function healthyRange(heightCm) {
@@ -7750,31 +7817,46 @@ function goalWeeks(weight, target, speed) {
 function initGoalDraft() {
   const p = state.profile || {};
   const w = weightKnown() ? round1(lastWeight() || p.weight) : '';
-  goalDraft = { weight: w || '', target: goalSet() ? round1(p.target) : (w ? suggestTarget(w) : ''), speed: Number(p.speed) || 0.35, height: (state.basicsFilled?.height || state.onboarding) ? Number(p.height) || '' : '' };
+  const height = (state.basicsFilled?.height || state.onboarding) ? Number(p.height) || '' : '';
+  goalDraft = { weight: w || '', target: goalSet() ? round1(p.target) : (w ? suggestTarget(w) : ''), speed: Number(p.speed) || 0.35, height, needsHeight: !height };
 }
 function openGoal(from) {
   goalReturn = from || route;
   initGoalDraft();
   nav('goal');
 }
+function goalPlanInput(d) {
+  const previous = state.profile || {};
+  const weight = round1(d.weight);
+  const target = round1(d.target);
+  const goal = goalKind(weight, target);
+  const samePlan = goal === previous.goal && target === Number(previous.target)
+    && weight === Number(previous.weight) && Number(d.speed) === Number(previous.speed);
+  return { ...previous, weight, target: goal === 'maintain' ? weight : target, goal,
+    speed: d.speed, height: Number(d.height) || previous.height || 165,
+    targetDate: samePlan ? previous.targetDate : '' };
+}
 function goalScreen() {
   if (!goalDraft) initGoalDraft();
   const d = goalDraft;
-  const ready = Number(d.weight) >= 35 && Number(d.target) >= 35;
+  const ready = [d.weight, d.target].every(value => Number(value) >= 35 && Number(value) <= 250)
+    && (!d.height || (d.height >= 130 && d.height <= 220));
   const kind = ready ? goalKind(d.weight, d.target) : 'maintain';
   const diff = ready ? round1(d.target - d.weight) : 0;
   const range = healthyRange(d.height);
   const h = Number(d.height) / 100;
   const targetBmi = h ? Number(d.target) / (h * h) : 0;
   const tooLow = kind === 'lose' && targetBmi && targetBmi < 18.5;
-  const plan = ready ? calculatePlan({ ...state.profile, weight: Number(d.weight), target: Number(d.target), goal: kind, speed: d.speed, height: Number(d.height) || state.profile.height || 165 }) : null;
+  const plan = ready ? calculatePlan(goalPlanInput(d)) : null;
   const weeks = ready ? goalWeeks(d.weight, d.target, d.speed) : 0;
   const eta = weeks ? new Date(Date.now() + weeks * 604800000) : null;
   const stepper = (key, label, cls = '') => `<div class="gp-col ${cls}"><small>${L(label)}</small>
       <div class="gp-num"><button class="gp-step" data-goal-step="${key}:-0.5" aria-label="−0,5 kg">${icon('minus')}</button>
       <label><input id="goal-${key}" type="number" inputmode="decimal" step="0.1" min="35" max="250" value="${d[key] === '' ? '' : d[key]}" placeholder="—" aria-label="${L(label)}"><span>kg</span></label>
       <button class="gp-step" data-goal-step="${key}:0.5" aria-label="+0,5 kg">${icon('plus')}</button></div></div>`;
-  const quick = ready ? [[-3, '−3 kg'], [-5, '−5 kg'], [-10, '−10 kg'], [0, L('Maintenir')], [3, '+3 kg']] : [];
+  const quick = [[-3, '−3 kg'], [-5, '−5 kg'], [-10, '−10 kg'], [0, L('Maintenir')], [3, '+3 kg']];
+  const sliderMin = ready ? Math.max(35, Math.min(d.target, Math.floor(d.weight - 40))) : 35;
+  const sliderMax = ready ? Math.min(250, Math.max(d.target, Math.ceil(d.weight + 25))) : 250;
   const paces = [[0.25, 'Tranquille', 'Très facile à tenir'], [0.35, 'Régulier', 'Recommandé'], [0.5, 'Soutenu', 'Plus exigeant']];
   return `<div class="mobile-app">
     <div class="app-head"><div class="app-head-row"><button class="icon-btn" data-goal-back aria-label="${L('Retour')}">${icon('back')}</button><h2>${L('Mon objectif de poids')}</h2><span></span></div></div>
@@ -7786,11 +7868,12 @@ function goalScreen() {
           <div class="gp-mid"><span class="gp-arrow flip-rtl">→</span><b id="goal-diff" class="gp-diff ${kind}">${ready ? (diff > 0 ? '+' : diff < 0 ? '−' : '') + fmt(Math.abs(diff), 1) + ' kg' : '—'}</b></div>
           ${stepper('target', 'Mon objectif', 'target')}
         </div>
-        ${ready ? `<input class="gp-range" id="goal-range" type="range" min="${Math.max(35, Math.floor(d.weight - 40))}" max="${Math.min(250, Math.ceil(d.weight + 25))}" step="0.5" value="${d.target}" aria-label="${L('Mon objectif')}">` : ''}
-        <div class="gp-quick">${quick.map(([n, label]) => `<button class="mini-choice ${round1(d.target - d.weight) === n ? 'selected' : ''}" data-goal-quick="${n}">${label}</button>`).join('')}</div>
-        ${range ? `<p class="gp-hint">${icon('sparkle')}<span>${L('Repère santé pour {h} cm : {a} à {b} kg (IMC 18,5 à 24,9). C’est une indication générale, pas une obligation.', { h: fmt(d.height), a: fmt(range[0], 1), b: fmt(range[1], 1) })}</span></p>` : `<label class="gp-height">${L('Votre taille')} <input id="goal-height" type="number" inputmode="numeric" min="130" max="220" placeholder="cm"></label>`}
+        <input class="gp-range" id="goal-range" type="range" min="${sliderMin}" max="${sliderMax}" step="0.1" value="${ready ? d.target : 35}" aria-label="${L('Mon objectif')}" ${ready ? '' : 'disabled'}>
+        <div class="gp-quick">${quick.map(([n, label]) => `<button class="mini-choice ${round1(d.target - d.weight) === n ? 'selected' : ''}" data-goal-quick="${n}" ${ready ? '' : 'disabled'}>${label}</button>`).join('')}</div>
+        <div id="goal-health">${range ? `<p class="gp-hint">${icon('sparkle')}<span>${L('Repère santé pour {h} cm : {a} à {b} kg (IMC 18,5 à 24,9). C’est une indication générale, pas une obligation.', { h: fmt(d.height), a: fmt(range[0], 1), b: fmt(range[1], 1) })}</span></p>` : ''}</div>
+        ${d.needsHeight ? `<label class="gp-height">${L('Votre taille')} <input id="goal-height" type="number" inputmode="numeric" min="130" max="220" value="${d.height}" placeholder="cm"></label>` : ''}
       </section>
-      ${tooLow ? `<div class="warn">${L('Cet objectif correspond à un IMC inférieur à 18,5. NutriPilot ne propose pas de perte de poids en dessous de ce repère : choisissez un objectif plus haut ou parlez-en à un professionnel.')}</div>` : ''}
+      <div id="goal-projection">${tooLow ? `<div class="warn">${L('Cet objectif correspond à un IMC inférieur à 18,5. NutriPilot ne propose pas de perte de poids en dessous de ce repère : choisissez un objectif plus haut ou parlez-en à un professionnel.')}</div>` : ''}
       ${kind === 'lose' && !tooLow ? `<div class="section-label"><h3>${L('Votre rythme')}</h3></div>
         <div class="gp-paces">${paces.map(([v, name, sub]) => { const w = goalWeeks(d.weight, d.target, v); return `<button class="gp-pace ${Number(d.speed) === v ? 'on' : ''}" data-goal-speed="${v}"><b>${L(name)}</b><small>≈ ${fmt(v, 2)} kg / ${L('sem.')}</small><em>${L(sub)}</em><span>${esc(new Date(Date.now() + w * 604800000).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' }))}</span></button>`; }).join('')}</div>` : ''}
       ${plan && !tooLow ? `<section class="gp-result">
@@ -7798,10 +7881,33 @@ function goalScreen() {
         <div><small>${L('Protéines')}</small><b>${plan.protein}</b><em>g</em></div>
         <div><small>${kind === 'maintain' ? L('Objectif') : L('Arrivée estimée')}</small><b class="gp-date">${kind === 'maintain' ? L('Stabiliser') : eta ? esc(dateFr(eta)) : '—'}</b><em>${weeks ? L('≈ {n} semaines', { n: weeks }) : ''}</em></div>
       </section>
-      <p class="fine center-fine">${L('Estimation : le corps ne suit pas une ligne droite. NutriPilot ajuste votre plan selon vos pesées réelles.')}</p>` : ''}
+      <p class="fine center-fine">${L('Estimation : le corps ne suit pas une ligne droite. NutriPilot ajuste votre plan selon vos pesées réelles.')}</p>` : ''}</div>
       <button class="btn btn-primary btn-wide btn-xl" data-goal-save ${!ready || tooLow ? 'disabled' : ''}>${L('Enregistrer mon objectif')}</button>
     </div>
   </div>`;
+}
+function refreshGoalPreview(activeField) {
+  // Keep the editable inputs and action buttons in the DOM on every input event.
+  const preview = document.createElement('template');
+  preview.innerHTML = goalScreen();
+  const from = selector => preview.content.querySelector(selector);
+  for (const selector of ['#goal-diff', '#goal-health', '#goal-projection']) {
+    const el = $(selector);
+    el.className = from(selector).className;
+    el.innerHTML = from(selector).innerHTML;
+  }
+  for (const selector of ['#goal-weight', '#goal-target', '#goal-height', '#goal-range']) {
+    const el = $(selector), next = from(selector);
+    if (!el || !next || el === activeField) continue;
+    if (el.type === 'range') { el.min = next.min; el.max = next.max; el.disabled = next.disabled; }
+    el.value = next.value;
+  }
+  for (const btn of app.querySelectorAll('[data-goal-quick]')) {
+    const next = from(`[data-goal-quick="${btn.dataset.goalQuick}"]`);
+    btn.classList.toggle('selected', next.classList.contains('selected'));
+    btn.disabled = next.disabled;
+  }
+  $('[data-goal-save]').disabled = from('[data-goal-save]').disabled;
 }
 function saveGoal() {
   const d = goalDraft;
@@ -7810,7 +7916,8 @@ function saveGoal() {
   if (!(weight >= 35 && weight <= 250 && target >= 35 && target <= 250)) return toast(L('Valeur attendue entre {min} et {max}.', { min: 35, max: 250 }));
   const goal = goalKind(weight, target);
   const prev = state.profile || {};
-  const next = calculatePlan({ ...prev, weight, target: goal === 'maintain' ? weight : target, goal, speed: d.speed, height: Number(d.height) || prev.height });
+  if (d.height && !(d.height >= 130 && d.height <= 220)) return;
+  const next = calculatePlan(goalPlanInput(d));
   state.profile = { ...next, estimated: prev.estimated && !state.onboarding ? true : false, goalSet: true, goalStart: { weight, day: todayKey() } };
   state.basicsFilled = { ...(state.basicsFilled || {}), weight: true, target: true, ...(d.height ? { height: true } : {}) };
   const today = todayKey();
@@ -7909,7 +8016,8 @@ function profileScreen() {
         <h4>${L('Temps pour cuisiner')}</h4>${pfChips('cooking', [['<15 min', 'Moins de 15 min'], ['15-30 min', '15 à 30 min'], ['30-45 min', '30 à 45 min']])}
         <h4>${L('Cuisine préférée')}</h4>${pfChips('cuisine', [['home', `${home?.[2] || ''} ${L(home?.[1] || 'Française')}`], ['med', 'Méditerranéenne'], ['world', 'Cuisine du monde'], ['simple', 'Très simple']])}
         <h4>${L('Budget courses')}</h4>${pfChips('budget', [['economy', 'Économique'], ['standard', 'Standard'], ['flexible', 'Flexible']])}`)}
-      ${section('Entraînement', `${pfChips('trainPlace', [['gym', 'En salle de sport'], ['home', 'À la maison'], ['none', 'Pas pour l’instant']])}
+      ${section('Entraînement', `${pfChips('trainPlace', [['gym', 'En salle de sport'], ['home', 'À la maison'], ['outdoor', 'Dehors'], ['none', 'Pas pour l’instant']])}
+        ${d.trainPlace === 'home' ? `<h4>${L('Avez-vous des haltères chez vous ?')}</h4>${pfChips('trainEquipment', [['none', 'Non'], ['dumbbells', 'Haltères']])}` : ''}
         ${d.trainPlace && d.trainPlace !== 'none' ? `<h4>${L('Durée des séances')}</h4>${pfChips('sessionLength', [[30, '30 minutes'], [45, '45 minutes'], [60, '60 minutes ou plus']], true)}<h4>${L('Niveau')}</h4>${pfChips('trainLevel', [['beginner', 'Débutant(e)'], ['intermediate', 'Intermédiaire'], ['advanced', 'Confirmé(e)']])}<h4>${L('Séances par semaine')}</h4>${pfChips('trainDays', [[2, '2 séances'], [3, '3 séances'], [4, '4 séances ou plus']], true)}` : ''}`)}
       <div class="pf-save"><button class="btn btn-primary btn-wide btn-xl" data-pf-save>${L('Enregistrer mon profil')}</button></div>
     </div>
@@ -8623,6 +8731,8 @@ function settings() {
       <div class="fine center-fine">${L('Formule actuelle : {plan}', { plan: esc(planLabel()) })}</div>
       <button class="btn ${planTier() !== 'complete' ? 'btn-lime' : 'btn-ghost'} btn-wide" data-go="plans">${L('Voir les formules')}</button>
       <div class="section-label"><h3>${L('Données & appareil')}</h3></div>
+      <label class="rem-row display-size"><span>${icon('sun')}<b>${L('Apparence')}</b></span><select data-appearance><option value="night" ${appearance === 'night' ? 'selected' : ''}>${L('Mode sombre')}</option><option value="day" ${appearance === 'day' ? 'selected' : ''}>${L('Mode clair')}</option></select></label>
+      <label class="rem-row display-size"><span>${icon('user')}<b>${L('Taille de l’affichage')}</b></span><select data-display-scale>${DISPLAY_SCALES.map(scale => `<option value="${scale}" ${scale === displayScale ? 'selected' : ''}>${scale}%</option>`).join('')}</select></label>
       <label class="rem-row"><span>${icon('sparkle')}<b>${L('Suggestions d’après ma routine')}</b><small>${L('Repère les repas que vous remplacez souvent pour proposer des options plus pratiques')}</small></span><input type="checkbox" class="switch" data-cp-patterns-toggle ${state.cpPatternsOff ? '' : 'checked'}></label>
       <label class="rem-row ai-row"><span>${icon('star')}<b>${L('Analyse personnalisée')}</b><small>${L('Gérez le traitement de vos photos et messages.')}</small></span><input type="checkbox" class="switch" data-ai-toggle ${state.aiConsent === true ? 'checked' : ''}></label>
       <button class="btn btn-ghost btn-wide" data-export>${L('Exporter mes données (.json)')}</button>
@@ -9338,6 +9448,16 @@ function bind() {
   app.querySelectorAll('details[data-pf-sec]').forEach((el) => el.addEventListener('toggle', () => { if (el.open) pfOpen.add(el.dataset.pfSec); else pfOpen.delete(el.dataset.pfSec); }));
   app.onchange = (event) => {
     const el = event.target;
+    if (el.matches('[data-appearance]')) {
+      appearance = applyAppearance(el.value);
+      try { localStorage.setItem(THEME_KEY, appearance); } catch {}
+      return;
+    }
+    if (el.matches('[data-display-scale]')) {
+      displayScale = setDisplayScale(el.value);
+      try { localStorage.setItem(DISPLAY_SCALE_KEY, String(displayScale)); } catch {}
+      return;
+    }
     if (el.closest('.plan-location')) planLocationOpen = el.closest('.plan-location').open;
     if (el.matches('[data-currency]')) { state.currency = rates()[el.value] ? el.value : ''; saveState(); track('SelectCurrency', { source: state.currency || 'auto' }); return render(); }
     if (el.matches('[data-country]')) { state.country = CC_CUR[el.value] ? el.value : ''; state.currency = ''; saveState(); return render(); }
@@ -9350,23 +9470,19 @@ function bind() {
       state.shoppingChecked[el.dataset.shop] = el.checked;
       saveState();
     }
-    if (route === 'goal' && ['goal-weight', 'goal-target', 'goal-range', 'goal-height'].includes(el.id)) {
-      const key = el.id === 'goal-range' ? 'target' : el.id.slice(5);
-      const v = Number(String(el.value).replace(',', '.'));
-      if (v) goalDraft[key] = key === 'height' ? Math.round(clamp(v, 130, 220)) : round1(clamp(v, 35, 250));
-      if (key === 'weight' && v && !Number(goalDraft.target)) goalDraft.target = goalDraft.weight;
-      const y = scrollY; render(); scrollTo(0, y);
-    }
+
   };
   app.oninput = (event) => {
     if (event.target.id === 'snd-vol') { SleepAudio.setVolume(Number(event.target.value)); return; }
     const el = event.target;
     if (el.id === 'coach-input') coachDraft = el.value;
-    if (el.id === 'goal-range' && goalDraft) {
-      goalDraft.target = Number(el.value);
-      const t = $('#goal-target'); if (t) t.value = goalDraft.target;
-      const diff = round1(goalDraft.target - goalDraft.weight);
-      const out = $('#goal-diff'); if (out) out.textContent = `${diff > 0 ? '+' : diff < 0 ? '−' : ''}${fmt(Math.abs(diff), 1)} kg`;
+    if (route === 'goal' && goalDraft && ['goal-weight', 'goal-target', 'goal-range', 'goal-height'].includes(el.id)) {
+      const key = el.id === 'goal-range' ? 'target' : el.id.slice(5);
+      const value = el.value === '' ? NaN : Number(el.value.replace(',', '.'));
+      goalDraft[key] = !Number.isFinite(value) ? '' : key === 'height' ? Math.round(value) : round1(value);
+      if (key === 'weight' && Number.isFinite(value) && goalDraft.target === '') goalDraft.target = goalDraft.weight;
+      refreshGoalPreview(el);
+      return;
     }
     if (el.id === 'lib-search') { libQuery = el.value; const grid = $('#lib-grid'); if (grid) grid.innerHTML = libraryList(libGroup, libEquip, libQuery).map((id) => exCardHtml(id)).join('') || `<div class="empty">${L('Aucun exercice pour ce filtre.')}</div>`; }
     if (el.id === 'global-search') { const box = $('#gs-results'); if (box) box.innerHTML = globalSearch(el.value); }
@@ -9403,7 +9519,27 @@ function bind() {
       if(id==='sleep'){sleepTab='sleep';return nav('sleep');}
       if(id==='training')return nav('training');
     }
-    if(button.dataset.missionFocus!==undefined){const value=button.dataset.missionFocus;if(!['nutrition','training','sleep'].includes(value))return;missionFocus=value;const y=scrollY;render();scrollTo({top:y,behavior:'instant'});const choice=app.querySelector(`[data-mission-focus="${value}"]`);choice?.focus({preventScroll:true});if(choice){const bounds=choice.getBoundingClientRect();const dock=app.querySelector('.bottom-nav')?.getBoundingClientRect();const head=app.querySelector('.app-head')?.getBoundingClientRect();if(bounds.bottom>(dock && dock.width>dock.height ? dock.top-16 : innerHeight-20) || bounds.top<(head?.bottom || 0)+12)choice.scrollIntoView({block:'center',behavior:'instant'});}return;}
+    if (button.hasAttribute('data-mission-focus')) {
+      const value = button.dataset.missionFocus;
+      if (!moduleById(value)) return;
+      missionFocus = value;
+      const y = scrollY;
+      const source = button.closest('.mission-selector') ? '.mission-selector' : '.mx-preview-options';
+      render();
+      scrollTo({ top: y, behavior: 'instant' });
+      if (source === '.mx-preview-options') {
+        $('#mission-preview')?.focus({ preventScroll: true });
+        $('#mission-preview')?.scrollIntoView({ block: 'start', behavior: AURA_REDUCED ? 'instant' : 'smooth' });
+      } else {
+        const choice = app.querySelector(`${source} [data-mission-focus="${value}"]`);
+        choice?.focus({ preventScroll: true });
+        const bounds = choice?.getBoundingClientRect();
+        const dock = app.querySelector('.bottom-nav')?.getBoundingClientRect();
+        const head = app.querySelector('.app-head')?.getBoundingClientRect();
+        if (bounds && (bounds.bottom > (dock && dock.width > dock.height ? dock.top - 16 : innerHeight - 20) || bounds.top < (head?.bottom || 0) + 12)) choice.scrollIntoView({ block: 'center', behavior: 'instant' });
+      }
+      return;
+    }
     const freeScanTap = button.dataset.openAdd !== undefined || ['photo', 'text', 'label', 'recent', 'barcode'].includes(button.dataset.addTab);
     if (!fullAccess() && !freeScanTap && PREMIUM_ACTIONS.some((key) => button.dataset[key] !== undefined)) {
       track('PaywallFromFeature', { feature: PREMIUM_ACTIONS.find((key) => button.dataset[key] !== undefined) });
@@ -9476,9 +9612,13 @@ function bind() {
       const weight = Number(String($('#b-weight').value).replace(',', '.'));
       const height = Number($('#b-height').value);
       if (!name) return toast(t('needName'));
-      if (!(age >= 18 && age <= 90)) return toast(t('needAge'));
-      state.profile = { ...state.profile, name, age };
-      state.basicsFilled = { name: true, age: true };
+      if (!Number.isInteger(age) || !(age >= 18 && age <= 90)) return toast(t('needAge'));
+      const selection = BASICS_OBJECTIVES.find(([id]) => id === $('#b-objective').value);
+      if (!selection) return toast(L('Choisissez une option.'));
+      const [objective, trackId] = selection;
+      const goal = ['lose', 'gain', 'maintain'].includes(objective) ? objective : '';
+      state.profile = { ...state.profile, name, age, track: trackId, ...(goal ? { goal } : {}) };
+      state.basicsFilled = { name: true, age: true, track: true, ...(goal ? { goal: true } : {}) };
       if (!later && weight >= 35 && weight <= 250) { state.profile.weight = weight; state.basicsFilled.weight = true; }
       if (!later && height >= 130 && height <= 220) { state.profile.height = height; state.basicsFilled.height = true; }
       saveState(false);
@@ -9662,10 +9802,10 @@ function bind() {
       const base = Number(goalDraft[key]) || Number(goalDraft.weight) || 70;
       goalDraft[key] = round1(clamp(base + Number(delta), 35, 250));
       if (key === 'weight' && !Number(goalDraft.target)) goalDraft.target = goalDraft.weight;
-      return render();
+      return refreshGoalPreview();
     }
-    if (button.dataset.goalQuick !== undefined) { goalDraft.target = round1(clamp(Number(goalDraft.weight) + Number(button.dataset.goalQuick), 35, 250)); return render(); }
-    if (button.dataset.goalSpeed) { goalDraft.speed = Number(button.dataset.goalSpeed); return render(); }
+    if (button.dataset.goalQuick !== undefined) { goalDraft.target = round1(clamp(Number(goalDraft.weight) + Number(button.dataset.goalQuick), 35, 250)); return refreshGoalPreview(); }
+    if (button.dataset.goalSpeed) { goalDraft.speed = Number(button.dataset.goalSpeed); return refreshGoalPreview(); }
     if (button.dataset.goalSave !== undefined) return saveGoal();
     if (button.dataset.pf) {
       readProfileInputs();
@@ -9693,7 +9833,9 @@ function bind() {
       return render();
     }
     if (button.dataset.obBack !== undefined) {
-      onboardingState.step = Math.max(0, moveStep(-1));
+      const previous = moveStep(-1);
+      if (previous < 0) return;
+      onboardingState.step = previous;
       return render();
     }
     if (button.dataset.obNext !== undefined || button.dataset.obSkip !== undefined) {
@@ -9703,8 +9845,10 @@ function bind() {
         onboardingState.step = moveStep(1);
         return render();
       }
-      if (step.type === 'date' && (button.dataset.obSkip !== undefined || !field?.value)) {
-        onboardingState.data.targetDate = '';
+      if (step.type === 'date') {
+        if (button.dataset.obSkip !== undefined || !field?.value) onboardingState.data.targetDate = '';
+        else if (!field.validity.valid) return field.reportValidity();
+        else onboardingState.data.targetDate = field.value;
       } else if (field && step.optional && !field.value.trim()) {
         onboardingState.data[step.key] = 'Aucun';
       } else if (field) {
@@ -9714,11 +9858,12 @@ function bind() {
         if ((step.min != null && value < step.min) || (step.max != null && value > step.max)) return toast(L('Valeur attendue entre {min} et {max}.', { min: step.min, max: step.max }));
         onboardingState.data[step.key] = value;
       }
-      if (onboardingState.data[step.key] === undefined || onboardingState.data[step.key] === '') return toast('Choisissez une option.');
+      if (!step.optional && (onboardingState.data[step.key] === undefined || onboardingState.data[step.key] === '')) return toast(L('Choisissez une option.'));
       if (step.key === 'target') {
         const current = Number(onboardingState.data.weight);
         const target = Number(onboardingState.data.target);
-        // The person decides: the direction of the target sets the plan (lose below, gain above, maintain if equal).
+        if (onboardingState.track === 'lose' && target >= current) return toast(L('Pour perdre du poids, choisissez un objectif inférieur au poids actuel.'));
+        if (onboardingState.track === 'muscle' && target <= current) return toast(L('Pour prendre du poids, choisissez un objectif supérieur au poids actuel.'));
         onboardingState.data.goal = target < current ? 'lose' : target > current ? 'gain' : 'maintain';
       }
       const next = moveStep(1);
@@ -9727,9 +9872,9 @@ function bind() {
         track('QuizStep', { step: step.key });
         return render();
       }
-      if (onboardingState.data.goal === 'maintain') onboardingState.data.target = onboardingState.data.weight;
+      if (onboardingState.data.goal === 'maintain') { onboardingState.data.target = onboardingState.data.weight; onboardingState.data.targetDate = ''; }
       { const od = onboardingState.data; const r = dateRate(od); if (r) od.speed = r.rate;
-        od.track = ['peri', 'post'].includes(od.menopause) ? 'menopause' : od.goal === 'gain' ? 'muscle' : od.track === 'menopause' ? 'lose' : (od.track || 'lose'); }
+        od.track = onboardingState.track || (['peri', 'post'].includes(od.menopause) || (od.track === 'menopause' && od.menopause === 'unsure') ? 'menopause' : od.goal === 'gain' ? 'muscle' : od.track === 'eat' || od.goal === 'maintain' ? 'eat' : 'lose'); }
       state.workoutProgram = '';
       track('CompleteQuiz', { track: onboardingState.data.track || '' });
       return nav('analyzing');

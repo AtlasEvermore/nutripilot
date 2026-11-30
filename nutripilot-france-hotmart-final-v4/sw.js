@@ -1,5 +1,5 @@
-const CACHE = 'nutripilot-v77-20261129-quiz';
-const CORE = ['/', '/index.html', '/styles.css', '/app.js', '/i18n-launch.js', '/food.js', '/exercises.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/fonts/bricolage.woff', '/fonts/figtree.woff', '/fonts/orbitron.woff2'];
+const CACHE = 'nutripilot-v79-20261130-appearance';
+const CORE = ['/', '/index.html', '/styles.css', '/app.js', '/i18n-launch.js', '/food.js', '/progress-xp.js', '/exercises.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/fonts/bricolage.woff', '/fonts/figtree.woff', '/fonts/orbitron.woff2'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).then(() => self.skipWaiting()));
@@ -19,7 +19,7 @@ self.addEventListener('fetch', (event) => {
   // Current legal/contact details and deletion forms must not remain frozen in an old app cache.
   if (['/privacy', '/terms', '/delete-account', '/support'].includes(url.pathname)) return;
 
-  const isAppShell = ['/', '/index.html', '/styles.css', '/app.js', '/i18n-launch.js', '/food.js', '/exercises.js', '/manifest.webmanifest'].includes(url.pathname) || url.pathname.startsWith('/i18n/');
+  const isAppShell = ['/', '/index.html', '/styles.css', '/app.js', '/i18n-launch.js', '/food.js', '/progress-xp.js', '/exercises.js', '/manifest.webmanifest'].includes(url.pathname) || url.pathname.startsWith('/i18n/');
   if (isAppShell) {
     event.respondWith(
       // Prefer fresh shell files, use the saved copy after 2.5 s, and bound a stalled network to 10 s.

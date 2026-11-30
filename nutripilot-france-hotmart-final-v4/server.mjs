@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { keepEarnedProgress } from './progress-xp.js';
 import { startBackups } from './ops/backup.mjs';
 import { createAIBudget, boundedLimit } from './ops/ai-budget.mjs';
 import { supportFaq } from './ops/support-faq.mjs';
@@ -91,8 +92,9 @@ const TYPES = {
 };
 
 const STATIC_FILES = new Set([
+  '/progress-xp.js',
   ...['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'nutrients', 'supplements', 'sleep', 'coach'].map(id => `/artwork/${id}.svg`),
-  ...['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'sleep'].map(id => `/artwork/${id}.webp`),
+  ...['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'sleep', 'nutrients', 'supplements'].map(id => `/artwork/${id}.webp`),
   '/index.html',
   '/app.js',
   '/i18n-launch.js',
@@ -1305,13 +1307,18 @@ async function saveUserState(email, data) {
   delete clean.premiumEmail;
   const raw = JSON.stringify(clean);
   if (Buffer.byteLength(raw, 'utf8') > USER_STATE_LIMIT) throw publicError('Données utilisateur trop volumineuses', 413);
-  if(storage)return storage.saveUser(email,path.basename(userFile(email),'.json'),clean);
+  const withProgress = previous => {
+    const next = keepEarnedProgress(previous, clean);
+    if (Buffer.byteLength(JSON.stringify(next), 'utf8') > USER_STATE_LIMIT) throw publicError('Données utilisateur trop volumineuses', 413);
+    return next;
+  };
+  if(storage)return storage.saveUser(email,path.basename(userFile(email),'.json'),clean,withProgress);
   await withAccountWrite(email, async () => {
     const entry = (await loadEntitlements())[email];
     if (!entry || entry.status !== 'active' || (entry.accessUntil && Date.now() > Number(entry.accessUntil))) {
       throw publicError('Session invalide. Connectez-vous à nouveau.', 401);
     }
-    await atomicWriteJson(userFile(email), clean);
+    await atomicWriteJson(userFile(email), withProgress(await loadUserState(email)));
   });
 }
 

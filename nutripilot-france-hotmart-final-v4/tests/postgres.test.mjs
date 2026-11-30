@@ -91,8 +91,11 @@ test('Real PostgreSQL: shared transactions, budgets, migration and two applicati
   const {default:http}=await import('node:http');const provider=http.createServer((req,res)=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify({subscriber:{subscriptions:{np_complete_monthly:subscription}}}));});provider.listen(0,'127.0.0.1');await once(provider,'listening');t.after(async()=>{provider.closeAllConnections();await new Promise(r=>provider.close(r));});
   const extra={REVENUECAT_SECRET_KEY:'synthetic-secret',REVENUECAT_API_BASE:'http://127.0.0.1:'+provider.address().port};
   const one=await app(t,extra),two=await app(t,extra);
-  let r=await one.post('/api/user/state',{state:{profile:{name:'Shared profile'},meals:[]}});assert.equal(r.status,200);
+  let r=await one.post('/api/user/state',{state:{profile:{name:'Shared profile'},meals:[],xpLedger:{'2026-11-30':{meal:10,'mission:add':15}},achievements:['first-meal']}});assert.equal(r.status,200);
+  r=await two.post('/api/user/state',{state:{profile:{name:'Shared profile'},meals:[],xpLedger:{'2026-11-30':{'mission:water':15}},achievements:['water-7']}});assert.equal(r.status,200);
   const data=await(await fetch(two.base+'/api/user/state',{headers:{Authorization:'Bearer '+token()}})).json();assert.equal(data.state.profile.name,'Shared profile');
+  assert.deepEqual(data.state.xpLedger['2026-11-30'],{meal:10,'mission:add':15,'mission:water':15});
+  assert.deepEqual(data.state.achievements,['first-meal','water-7']);
   const h=await(await fetch(two.base+'/api/health')).json();assert.equal(h.persistence.shared,true);assert.equal(h.backups.enabled,false);assert.equal(h.backups.requiresDatabaseBackup,true);
   assert.equal((await one.post('/api/waitlist',{email})).status,200);assert.equal((await two.post('/api/waitlist',{email:'other@example.invalid'})).status,200);
   const page=await(await fetch(two.base+'/api/admin/waitlist?limit=1',{headers:{'x-admin-key':'synthetic-admin-key-12345'}})).json();assert.equal(page.count,22);assert.equal(Object.keys(page.list).length,1);assert.ok(page.next);

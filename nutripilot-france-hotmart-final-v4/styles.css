@@ -3595,3 +3595,92 @@ html[lang=ja] .hp-head h2,html[lang=ko] .hp-head h2,html[lang=zh] .hp-head h2,ht
 .date-input-big{width:100%;box-sizing:border-box;color-scheme:dark;font-size:22px}
 .ob-skip{margin-top:12px;width:100%}
 .screen-title .hl,.program-ready .hl{background:none;padding:0;-webkit-text-fill-color:#d4ff3d;color:#d4ff3d;text-shadow:0 0 18px rgba(212,255,61,.45)}
+
+/* Keep taps responsive without capturing scroll or the browser's pinch gesture. */
+html, body, #app, button, a, input, select, textarea, [role="button"]{touch-action:manipulation}
+body{zoom:var(--np-display-scale,1)}
+.display-size select{width:auto;min-width:76px;font-size:16px;color:var(--fg,var(--ink));background:var(--surf,var(--paper));border:1px solid var(--line);border-radius:10px;padding:6px}
+#discovery-library{scroll-margin-top:90px}
+
+#mission-preview{scroll-margin-top:90px}
+.mx-preview-details{display:grid;gap:8px;list-style:none;padding:0;margin:14px 0}
+.mx-preview-details li{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;background:rgba(148,201,233,.1);overflow-wrap:anywhere}
+.mx-preview-details li>span{display:grid;place-items:center;flex:0 0 25px;height:25px;background:rgba(185,240,210,.14);border-radius:9px;font-size:12px}
+.mx-preview .mt-list b{white-space:normal;overflow-wrap:anywhere}
+.mx-preview>.btn{margin-top:12px}
+.mx-preview-options .mg-item{width:100%;min-width:0;text-align:start;color:inherit;border:1px solid rgba(148,201,233,.24);background:rgba(28,66,100,.22);border-radius:13px;grid-template-columns:44px minmax(0,1fr) 16px}
+.mx-preview-options .mg-item[aria-pressed=true]{border-color:var(--lime)}
+.mx-preview-options .module-art{width:42px;height:42px;border-radius:9px;overflow:hidden}
+.mx-preview-options .module-art img{width:100%;height:100%;object-fit:cover}
+.mx-preview-options small{overflow-wrap:anywhere}
+@media(max-width:540px){.mx-preview-options{grid-template-columns:1fr!important}}
+.mission-xp{margin-inline-start:auto;white-space:nowrap;font-size:11px}.mission.ok:disabled{opacity:1;cursor:default}
+
+/* Day palette: bright surfaces with teal, lime and graphite accents. */
+html.cosmos[data-appearance=day]{
+  color-scheme:light;
+  --paper:#ecf4f4;--surf:#fff;--card:#fff;--fg:#102637;--fg2:#263f51;--muted:#415e70;
+  --line:#bfd3da;--lime:#bfea56;--cy:#08687c;--orb-surface:#f8fcff;--orb-line:#bfd3da;
+  --mint:#dcf3e7;--soft2:#e5f2f2;--lw:#f7fcfd;
+  --hx-lime:#bfea56;--hx-cyan:#087b88;--hx-glass:linear-gradient(155deg,#fafdff,#e2f4f5);
+}
+html.cosmos[data-appearance=day] body{background:#dfeff1!important}
+html.cosmos[data-appearance=day]::after{
+  background:radial-gradient(35% 35% at 20% 24%,#c3efda,transparent 72%),radial-gradient(55% 44% at 84% 20%,#c6f0f9,transparent 73%),radial-gradient(60% 55% at 81% 78%,#e5dbff,transparent 70%),linear-gradient(140deg,#f8feff,#deeff5);
+}
+html.cosmos[data-appearance=day] body::after{opacity:.12}
+html.cosmos[data-appearance=day] .mobile-app{
+  background:radial-gradient(ellipse at 95% 0,#cef2e8 0%,transparent 46%),linear-gradient(150deg,#f7fdff,#ecf4f4 70%)!important;
+}
+html.cosmos[data-appearance=day] .app-head{background:rgba(248,253,255,.94)!important;border-color:#ccdde3!important;color:#102637}
+html.cosmos[data-appearance=day] .head-date{color:#426478!important}
+html.cosmos[data-appearance=day] .bottom-nav{background:rgba(250,254,255,.94)!important;border-color:#adcad5!important;box-shadow:0 14px 42px #1d4c652b!important}
+html.cosmos[data-appearance=day] .nav-btn{color:#315065}
+html.cosmos[data-appearance=day] .nav-btn.active{color:#075b47!important;background:#e0f7e7}
+html.cosmos[data-appearance=day] .date-input-big{color-scheme:light}
+html.cosmos[data-appearance=day] .space{--sp:#e8f4f5;--sp2:#f8fcfe;--gl:#fff;--gl2:#b9d3db;--tx:#102637;--tx2:#3a576a}
+html.cosmos[data-appearance=day] :is(.mission-intro h1,.discovery-copy h1,.screen-title,.history-panel h2,.md-head h2){
+  background:none;color:#102637;-webkit-text-fill-color:currentColor;
+}
+html.cosmos[data-appearance=day] .orbit-eyebrow{color:#315268!important}
+html.cosmos[data-appearance=day] .space-bg{background:radial-gradient(120% 60% at 50% -10%,#bcf0e0,transparent 75%)}
+html.cosmos[data-appearance=day] :is(.mission-intro p,.discovery-copy p,.discovery-secondary,.discovery-proof span,.mission-path span,.orbit-eyebrow){color:#315268}
+html.cosmos[data-appearance=day] .discovery-proof b{color:#133a50}
+html.cosmos[data-appearance=day] :is(.mission-console,.mx-card,.discovery-card,.provider-availability){
+  background:linear-gradient(140deg,#fff,#e6f5f8);border-color:#aacbd5;color:#102637;
+  box-shadow:0 18px 34px -30px #13395288;
+}
+html.cosmos[data-appearance=day] :is(.mission-reading strong,.mx-title h2,.mx-preview .mt-list b,.mx-preview .mm-txt b,.mx-preview .mm-kcal b){color:#102637}
+html.cosmos[data-appearance=day] :is(.console-caption,.console-detail,.mission-reading>span,.mx-title small,.mx-preview .mm-txt small,.mx-preview .mm-kcal small,.mx-preview .mt-list span){color:#34596b}
+html.cosmos[data-appearance=day] .mx-preview :is(.mx-meal,.mx-preview-details li){background:#e5f3f6;border-color:#c1dce3}
+html.cosmos[data-appearance=day] :is(.mx-preview .btn-glass,.mx-preview-options .mg-item){background:#d8edf2;border-color:#a9cbd6;color:#102637}
+html.cosmos[data-appearance=day] .nexus{background:radial-gradient(ellipse at 52% 65%,#172b42,#0d182a 65%);color:#f6fbff}
+html.cosmos[data-appearance=day] .nexus :is(.nx-head h2,.nx-head p,.nx-node small){color:#e9f7ff}
+html.cosmos[data-appearance=day] :is(button,select,a):focus-visible{outline:3px solid #087b88;outline-offset:3px}
+
+html.cosmos[data-appearance=day] .mission-selector button{color:#284d62}
+html.cosmos[data-appearance=day] .mission-selector button[aria-pressed=true]{background:#def6dd;color:#174136}
+html.cosmos[data-appearance=day] .discovery-card :is(h3,b,p,small){color:#284d62}
+html.cosmos[data-appearance=day] .discovery-card .story-visual :is(b,small){color:#edf4f8}
+html.cosmos[data-appearance=day] .rem-row>select{background:#f6fbfc;color:#102637}
+html.cosmos[data-appearance=day] .mission-intro h1{color:#102637!important}
+html.cosmos[data-appearance=day] .app-head :is(.logo,.head-app){color:#15364c!important}
+html.cosmos[data-appearance=day] .app-head :is(.icon-btn:not(.menu-btn),.command-head){
+  color:#214d63!important;background:#e8f5f8!important;border-color:#bdd8e0!important;
+}
+html.cosmos[data-appearance=day] .bottom-nav .nav-btn:not(.center):not(.active){color:#355970}
+html.cosmos[data-appearance=day] :is(.nexus,.constellation,.lock-overlay,.workspace-banner) .orbit-eyebrow{color:#a8d6e4!important}
+html.cosmos[data-appearance=day] .section-label h3{color:#15364c}
+html.cosmos[data-appearance=day] .quantum-workspace[data-workspace=settings] .screen>.btn-ghost{
+  color:#143a50;background:linear-gradient(135deg,#fff,#e0f2f6);border-color:#b5d3dd;
+}
+html.cosmos[data-appearance=day] .settings-goal :is(small,.fine){color:#b9d4e2}
+html.cosmos[data-appearance=day] .gp-card{background:linear-gradient(145deg,#fff,#e5f3f6);border-color:#bed7df}
+html.cosmos[data-appearance=day] .gp :is(.gp-col,.gp-col.target,.gp-num label,.gp-height input,.gp-quick button,.gp-pace){
+  color:#173a4d;background:#eff9fa;border-color:#a9c9d5;
+}
+html.cosmos[data-appearance=day] .gp :is(.gp-col small,.gp-num label span,.gp-hint,.gp-diff,.gp-arrow){color:#32596a}
+html.cosmos[data-appearance=day] .gp .gp-step{color:#224b60;background:#d8edf2;border-color:#abcad6}
+html.cosmos[data-appearance=day] .gp .gp-result :is(small,b,em){color:#e9f8fc}
+html.cosmos[data-appearance=day] :is(.mx-tracks h2,.mx-final h2){color:#15364c}
+html.cosmos[data-appearance=day] .mt-chips button{color:#163a50;background:#f4fafc;border-color:#abccd8}
