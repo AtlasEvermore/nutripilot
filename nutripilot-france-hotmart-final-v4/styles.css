@@ -3682,3 +3682,5 @@ html.cosmos[data-appearance=day] .gp :is(.gp-col,.gp-col.target,.gp-num label,.g
 html.cosmos[data-appearance=day] .gp :is(.gp-col small,.gp-num label span,.gp-hint,.gp-diff,.gp-arrow){color:#32596a}
 html.cosmos[data-appearance=day] .gp .gp-step{color:#224b60;background:#d8edf2;border-color:#abcad6}
 html.cosmos[data-appearance=day] .gp .gp-result :is(small,b,em){color:#e9f8fc}
+html.cosmos[data-appearance=day] :is(.mx-tracks h2,.mx-final h2){color:#15364c}
+html.cosmos[data-appearance=day] .mt-chips button{color:#163a50;background:#f4fafc;border-color:#abccd8}
