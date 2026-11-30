@@ -5058,7 +5058,8 @@ function auraAfterRender() {
   if (AURA_REDUCED || !('IntersectionObserver' in window)) return;
   auraObserver?.disconnect();
   auraObserver = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('aura-in'); auraObserver.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
-  $$('.mx-card, .mx-tracks, .mx-final, .aura-demo, .aura-tech').forEach((el, i) => { if (el.getBoundingClientRect().top > innerHeight * 0.9) { el.classList.add('aura-pre'); el.style.setProperty('--d', `${(i % 3) * 60}ms`); auraObserver.observe(el); } });
+  // Keep goal buttons stationary when scrolling to them with touch, pointer or keyboard.
+  $$('.mx-card, .mx-final, .aura-demo, .aura-tech').forEach((el, i) => { if (el.getBoundingClientRect().top > innerHeight * 0.9) { el.classList.add('aura-pre'); el.style.setProperty('--d', `${(i % 3) * 60}ms`); auraObserver.observe(el); } });
 }
 // Live, honest demo of the copilot for people who haven't subscribed yet: it replays what the real
 // feature does with the person's own plan (no invented results).
