@@ -356,6 +356,7 @@ test('Paused services explain availability, preserve a coach draft and keep loca
  await page.locator('#coach-input').fill('Rascunho local de teste');await page.locator('[data-coach-mode="training"]').click();await expect(page.locator('#coach-input')).toHaveValue('Rascunho local de teste');
  const shot=testInfo.outputPath(`${testInfo.project.name}-local-tools-final.png`);await page.screenshot({path:shot,animations:'disabled'});await testInfo.attach('local-tools-final',{path:shot,contentType:'image/png'});
  await page.locator('.provider-availability [data-open-command]').click();await page.keyboard.press('Escape');await expect(page.locator('.provider-availability [data-open-command]')).toBeFocused();
+ await expect.poll(()=>page.evaluate(()=>Boolean(history.state?.npOverlay))).toBe(false);
  await page.goto('/#planner');await expect(page.locator('.provider-availability')).toBeVisible();await expect(page.locator('[data-compose]')).toBeDisabled();
  await page.locator('.provider-availability [data-go="recipes"]').click();await expect(page.locator('#recipe-grid')).not.toBeEmpty();expect(providerRequests).toBe(0);
 });
@@ -549,4 +550,24 @@ test('New users choose one objective and the detailed quiz reuses it', async ({ 
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')));
   expect(saved.profile).toMatchObject({ name:'Camille', goal:'gain', track:'muscle' });
   expect(saved.basicsFilled.goal).toBe(true);
+});
+
+test('Day appearance remains across routes and reload and restores the original dark palette', async ({page}) => {
+  await seed(page, 'pt');
+  await page.goto('/#settings');
+  const html=page.locator('html');
+  await expect(html).toHaveAttribute('data-appearance','night');
+  const background=await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor);
+  await page.locator('select[data-appearance]').selectOption('day');
+  await expect(html).toHaveAttribute('data-appearance','day');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#ECF4F4');
+  await page.goto('/#app');
+  await expect(page.locator('#mission-preview')).toBeVisible();
+  expect(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor)).not.toBe(background);
+  await page.reload();
+  await expect(html).toHaveAttribute('data-appearance','day');
+  await page.goto('/#settings');
+  await page.locator('select[data-appearance]').selectOption('night');
+  await expect(html).toHaveAttribute('data-appearance','night');
+  expect(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor)).toBe(background);
 });

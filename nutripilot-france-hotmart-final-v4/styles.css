@@ -3622,20 +3622,28 @@ html.cosmos[data-appearance=day]{
   --paper:#ecf4f4;--surf:#fff;--card:#fff;--fg:#102637;--fg2:#263f51;--muted:#415e70;
   --line:#bfd3da;--lime:#bfea56;--cy:#08687c;--orb-surface:#f8fcff;--orb-line:#bfd3da;
   --mint:#dcf3e7;--soft2:#e5f2f2;--lw:#f7fcfd;
+  --hx-lime:#bfea56;--hx-cyan:#087b88;--hx-glass:linear-gradient(155deg,#fafdff,#e2f4f5);
 }
-html.cosmos[data-appearance=day] body{background:#dfeff1}
+html.cosmos[data-appearance=day] body{background:#dfeff1!important}
+html.cosmos[data-appearance=day]::after{
+  background:radial-gradient(35% 35% at 20% 24%,#c3efda,transparent 72%),radial-gradient(55% 44% at 84% 20%,#c6f0f9,transparent 73%),radial-gradient(60% 55% at 81% 78%,#e5dbff,transparent 70%),linear-gradient(140deg,#f8feff,#deeff5);
+}
 html.cosmos[data-appearance=day] body::after{opacity:.12}
 html.cosmos[data-appearance=day] .mobile-app{
-  background:radial-gradient(ellipse at 95% 0,#cef2e8 0%,transparent 46%),linear-gradient(150deg,#f7fdff,#ecf4f4 70%);
+  background:radial-gradient(ellipse at 95% 0,#cef2e8 0%,transparent 46%),linear-gradient(150deg,#f7fdff,#ecf4f4 70%)!important;
 }
-html.cosmos[data-appearance=day] .app-head{background:rgba(248,253,255,.94)!important;border-color:#ccdde3;color:#102637}
+html.cosmos[data-appearance=day] .app-head{background:rgba(248,253,255,.94)!important;border-color:#ccdde3!important;color:#102637}
 html.cosmos[data-appearance=day] .head-date{color:#426478!important}
-html.cosmos[data-appearance=day] .bottom-nav{background:rgba(250,254,255,.94)!important;border-color:#adcad5;box-shadow:0 14px 42px #1d4c652b}
+html.cosmos[data-appearance=day] .bottom-nav{background:rgba(250,254,255,.94)!important;border-color:#adcad5!important;box-shadow:0 14px 42px #1d4c652b!important}
 html.cosmos[data-appearance=day] .nav-btn{color:#315065}
-html.cosmos[data-appearance=day] .nav-btn.active{color:#075b47;background:#e0f7e7}
+html.cosmos[data-appearance=day] .nav-btn.active{color:#075b47!important;background:#e0f7e7}
 html.cosmos[data-appearance=day] .date-input-big{color-scheme:light}
 html.cosmos[data-appearance=day] .space{--sp:#e8f4f5;--sp2:#f8fcfe;--gl:#fff;--gl2:#b9d3db;--tx:#102637;--tx2:#3a576a}
-html.cosmos[data-appearance=day] :is(.mission-intro h1,.discovery-copy h1){color:#102637}
+html.cosmos[data-appearance=day] :is(.mission-intro h1,.discovery-copy h1,.screen-title,.history-panel h2,.md-head h2){
+  background:none;color:#102637;-webkit-text-fill-color:currentColor;
+}
+html.cosmos[data-appearance=day] .orbit-eyebrow{color:#315268!important}
+html.cosmos[data-appearance=day] .space-bg{background:radial-gradient(120% 60% at 50% -10%,#bcf0e0,transparent 75%)}
 html.cosmos[data-appearance=day] :is(.mission-intro p,.discovery-copy p,.discovery-secondary,.discovery-proof span,.mission-path span,.orbit-eyebrow){color:#315268}
 html.cosmos[data-appearance=day] .discovery-proof b{color:#133a50}
 html.cosmos[data-appearance=day] :is(.mission-console,.mx-card,.discovery-card,.provider-availability){
@@ -3645,7 +3653,13 @@ html.cosmos[data-appearance=day] :is(.mission-console,.mx-card,.discovery-card,.
 html.cosmos[data-appearance=day] :is(.mission-reading strong,.mx-title h2,.mx-preview .mt-list b,.mx-preview .mm-txt b,.mx-preview .mm-kcal b){color:#102637}
 html.cosmos[data-appearance=day] :is(.console-caption,.console-detail,.mission-reading>span,.mx-title small,.mx-preview .mm-txt small,.mx-preview .mm-kcal small,.mx-preview .mt-list span){color:#34596b}
 html.cosmos[data-appearance=day] .mx-preview :is(.mx-meal,.mx-preview-details li){background:#e5f3f6;border-color:#c1dce3}
-html.cosmos[data-appearance=day] .mx-preview :is(.btn-glass,.mg-item){background:#d8edf2;border-color:#a9cbd6;color:#102637}
+html.cosmos[data-appearance=day] :is(.mx-preview .btn-glass,.mx-preview-options .mg-item){background:#d8edf2;border-color:#a9cbd6;color:#102637}
 html.cosmos[data-appearance=day] .nexus{background:radial-gradient(ellipse at 52% 65%,#172b42,#0d182a 65%);color:#f6fbff}
 html.cosmos[data-appearance=day] .nexus :is(.nx-head h2,.nx-head p,.nx-node small){color:#e9f7ff}
 html.cosmos[data-appearance=day] :is(button,select,a):focus-visible{outline:3px solid #087b88;outline-offset:3px}
+
+html.cosmos[data-appearance=day] .mission-selector button{color:#284d62}
+html.cosmos[data-appearance=day] .mission-selector button[aria-pressed=true]{background:#def6dd;color:#174136}
+html.cosmos[data-appearance=day] .discovery-card :is(h3,b,p,small){color:#284d62}
+html.cosmos[data-appearance=day] .discovery-card .story-visual :is(b,small){color:#edf4f8}
+html.cosmos[data-appearance=day] .rem-row>select{background:#f6fbfc;color:#102637}
