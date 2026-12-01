@@ -3624,15 +3624,15 @@ html.cosmos[data-appearance=day]{
   --mint:#dcf3e7;--soft2:#e5f2f2;--lw:#e3edf0;
   --hx-lime:#bfea56;--hx-cyan:#087b88;--hx-glass:linear-gradient(155deg,#fafdff,#e2f4f5);
 }
-html.cosmos[data-appearance=day] body{background:#d1e0e8!important}
+html.cosmos[data-appearance=day] body{background:#d3dde6!important}
 html.cosmos[data-appearance=day]::after{
-  background:radial-gradient(55% 44% at 84% 20%,#b8d8de,transparent 74%),radial-gradient(60% 55% at 81% 78%,#cbd4e8,transparent 70%),#d1e0e8;
+  background:radial-gradient(55% 44% at 84% 20%,#b8d8de,transparent 74%),radial-gradient(60% 55% at 81% 78%,#cbd4e8,transparent 70%),#d3dde6;
 }
 html.cosmos[data-appearance=day] body::after{opacity:.12}
 html.cosmos[data-appearance=day] .mobile-app{
-  background:radial-gradient(ellipse at 100% 18%,#bedade,transparent 62%),linear-gradient(160deg,#dbe7ec,#d4e3e9 72%)!important;
+  background:radial-gradient(ellipse at 100% 18%,#c6d4e4,transparent 62%),linear-gradient(160deg,#dce5ec,#d3dee8 72%)!important;
 }
-html.cosmos[data-appearance=day] .app-head{background:#cbdde5!important;border-color:#9fb9c6!important;color:#102637}
+html.cosmos[data-appearance=day] .app-head{background:#cbd6e2!important;border-color:#9fb9c6!important;color:#102637}
 html.cosmos[data-appearance=day] .head-date{color:#426478!important}
 html.cosmos[data-appearance=day] .bottom-nav{background:#dbe8ed!important;border-color:#a1bdca!important;box-shadow:0 14px 42px #1d4c652b!important}
 html.cosmos[data-appearance=day] .nav-btn{color:#315065}
@@ -3655,7 +3655,7 @@ html.cosmos[data-appearance=day] :is(.console-caption,.console-detail,.mission-r
 html.cosmos[data-appearance=day] .mx-preview :is(.mx-meal,.mx-preview-details li){background:#e5f3f6;border-color:#c1dce3}
 html.cosmos[data-appearance=day] :is(.mx-preview .btn-glass,.mx-preview-options .mg-item){background:#d8edf2;border-color:#a9cbd6;color:#102637}
 html.cosmos[data-appearance=day] .nexus{
-  background:radial-gradient(ellipse at 52% 60%,#bdd8df,transparent 68%),linear-gradient(155deg,#e2edf0,#cbdde8);
+  background:radial-gradient(ellipse at 52% 60%,#c2d4e3,transparent 68%),linear-gradient(155deg,#e5ebf0,#d3dfeb);
   border-color:#a1bdcb;color:#15354b;box-shadow:0 16px 36px -24px #27475f65,inset 0 1px 0 #f1f6f8;
 }
 html.cosmos[data-appearance=day] .nexus .nx-head h2{background:none;color:#16374d;-webkit-text-fill-color:currentColor}
@@ -3737,6 +3737,40 @@ html.cap-ios body{overflow-x:clip}
 html.cap-ios .mission-reload{overflow:clip}
 html.cap-ios body::before{
   content:"";position:fixed;inset:0 0 auto;height:var(--np-sat);
-  z-index:19;background:#0b1822;pointer-events:none;
+  z-index:19;opacity:1;background:#0b1822;pointer-events:none;
 }
-html.cap-ios[data-appearance=day] body::before{background:#cbdde5}
+html.cap-ios[data-appearance=day] body::before{background:#cbd6e2}
+
+
+/* Give the introduction and its actions a shared surface in the day theme. */
+html.cosmos[data-appearance=day] .mission-reload .mission-intro{
+  padding:clamp(16px,4vw,28px);border:1px solid #a9becf;border-radius:24px;
+  background:linear-gradient(145deg,#ecf0f4,#dae5ef);
+}
+html.cosmos[data-appearance=day] .mission-reload .space-bg{display:none}
+.mission-reload .mission-intro :is(h1,p){overflow-wrap:anywhere}
+.mission-reload .mission-launch{flex-wrap:wrap}
+.mission-reload .mission-launch > button{min-width:0;max-width:100%;white-space:normal}
+.mission-reload .mx-head,.mission-reload .nexus{container-type:inline-size}
+.mission-reload .mx-head .logo{min-width:0}
+.mission-reload .mx-head .logo svg{flex-shrink:0}
+
+@container (max-width:305px){
+  .mission-reload .mx-head .app-head-row{gap:5px}
+  .mission-reload .mx-head .logo{font-size:17px;gap:5px}
+  .mission-reload .mx-head .logo svg{width:23px;height:23px}
+  .mission-reload .mx-head .lang-chip{padding-inline:5px}
+}
+@container (max-width:285px){
+  .mission-reload .mx-head .app-head-row{
+    display:grid!important;grid-template-columns:auto minmax(0,1fr) auto;
+  }
+  .mission-reload .mx-head .head-actions{grid-row:2;grid-column:1/-1;justify-self:center}
+  .mission-reload .mx-head .workspace-command{grid-row:1;grid-column:3}
+}
+@container (max-width:260px){
+  .nexus .nx-stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 4px;aspect-ratio:auto;margin-block-start:16px}
+  .nexus :is(.nx-web,.nx-core){display:none}
+  .nexus .nx-node{position:static;transform:none;animation:none;width:100%;min-height:58px;justify-content:start}
+  .nexus .nx-node small{max-width:100%;overflow-wrap:anywhere}
+}
