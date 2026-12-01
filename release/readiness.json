@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "339dd62cd2a85861571da723749a2391aba1db80",
+  "applicationTree": "d208c7a1c087fdd5094afe9e668b8a3b66b22ec5",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T14:25:17Z",
+        "verifiedAt": "2026-12-01T14:39:31Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 339dd62cd2a85861571da723749a2391aba1db80 (modo dia, somente interface): npm run check e npm test aprovados; contraste medido em 28 telas; modo noite idêntico. Deploy manual pelo workflow Railway após as verificações de main."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore d208c7a1c087fdd5094afe9e668b8a3b66b22ec5 (modo dia, somente interface): npm run check, npm test e 76 testes de navegador do app aprovados; contraste medido em 28 telas; modo noite idêntico."
         ]
       },
       "expiry_alert": {
