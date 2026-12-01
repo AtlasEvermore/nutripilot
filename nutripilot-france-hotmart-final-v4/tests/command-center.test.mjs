@@ -44,7 +44,7 @@ test('Command directory includes verified accounts only, keeps dates unknown for
   assert.equal(accountRecord('review@example.test',{...valid,source:'review'}),null);
 });
 
-async function boot(t, operators, ledger) {
+async function boot(t, operators, ledger, ownerEmail = '') {
   const root = path.resolve(import.meta.dirname,'..');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(),'nutripilot-command-test-'));
   await fs.mkdir(path.join(dir,'users'));
@@ -58,7 +58,7 @@ async function boot(t, operators, ledger) {
   await new Promise(resolve=>service.close(resolve));
   const origin='http://127.0.0.1:'+port;
   const child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env, NODE_ENV:'test',STORAGE_BACKEND:'files',APP_URL:origin,NP_COMMAND_ORIGIN:origin,
-    NP_COMMAND_OPERATORS:JSON.stringify(operators),AI_ENABLED:'false',FX_URL:'http://127.0.0.1:1',PORT:String(port),DATA_DIR:dir,ACCESS_TOKEN_SECRET:'synthetic-command-test-access-secret',
+    NP_COMMAND_OPERATORS:JSON.stringify(operators),NP_COMMAND_OWNER_EMAIL:ownerEmail,AI_ENABLED:'false',FX_URL:'http://127.0.0.1:1',PORT:String(port),DATA_DIR:dir,ACCESS_TOKEN_SECRET:'synthetic-command-test-access-secret',
     BACKUP_ENCRYPTION_KEY:'',RESEND_API_KEY:'',RESEND_FROM:''},stdio:['ignore','ignore','ignore']});
   t.after(async()=>{if(child.exitCode===null){const done=once(child,'exit');child.kill();await done;} await fs.rm(dir,{recursive:true,force:true});});
   for(let i=0;i<120;i++){
@@ -126,6 +126,30 @@ test('HTTP command center enforces MFA, origin, role permissions, pagination, ex
   assert.equal(page.status,200);
   assert.equal(page.headers.get('cache-control'),'no-store');
   assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
+});
+
+test('Owner email mode accepts only the configured email and password, without a code', async t => {
+  const password = 'synthetic-owner-password-tests';
+  const email = 'owner@example.test';
+  const { totp: _unused, ...owner } = await provisionOperator('owner', 'super_admin', password);
+  const other = await provisionOperator('other', 'super_admin', password);
+  const { origin } = await boot(t, [owner, other], {}, email);
+  const url = origin + '/api/command-center/session';
+  const login = (id, inputPassword) => fetch(url, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, password: inputPassword }),
+  });
+  const anonymous = await fetch(url);
+  assert.equal(anonymous.status, 401);
+  assert.deepEqual(await anonymous.json(), { error: 'sign_in', loginMode: 'password' });
+  for (const id of ['owner', 'other', 'other@example.test']) assert.equal((await login(id, password)).status, 401);
+  assert.equal((await login(email, 'incorrect password')).status, 401);
+  const valid = await login(email.toUpperCase(), password);
+  assert.equal(valid.status, 200);
+  assert.match(valid.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  assert.equal((await valid.json()).role, 'super_admin');
+  for (let attempt = 0; attempt < 6; attempt++) assert.equal((await login(email, 'incorrect password')).status, 401);
+  assert.equal((await login(email, password)).status, 429);
 });
 
 test('App Store Connect sync authenticates only Apple API requests and verifies every report segment', async () => {
