@@ -151,7 +151,7 @@ test('Journeys and plans adapt at narrow phone, large phone, tablet and desktop 
     }
   }
   await page.goto('/#modules');
-  expect(await page.locator('.orbit-core').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+  expect(await page.locator('.dp-node').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
 });
 
 async function actualCapture(page,testInfo,name){
@@ -216,38 +216,42 @@ test('Authenticated UI workspaces render without granting a synthetic account se
 });
 
 
-test('Atlas maps nine real modules with touch, keyboard and no profile mutation',async({page},testInfo)=>{
+test('Day dial places the nine real modules on the person\'s day, with touch, keyboard and no profile mutation',async({page},testInfo)=>{
  await seed(page);await page.goto('/#modules');
- await expect(page.locator('[data-atlas-select]')).toHaveCount(9);
+ await expect(page.locator('[data-pulse]')).toHaveCount(9);
  const before=await page.evaluate(()=>JSON.parse(localStorage.getItem('nutripilot_v7')).profile);
- const selected=page.locator('[data-atlas-select="nutrition"]');await selected.click();
- await selected.press('End');await expect(page.locator('[data-atlas-select="coach"]')).toBeFocused();
- await expect(page.locator('[data-atlas-select="coach"]')).toHaveAttribute('aria-pressed','true');
- await selected.focus();await selected.press('ArrowRight');
- await expect(page.locator('[data-atlas-select="recipes"]')).toBeFocused();
- await expect(page.locator('#constellation-detail [data-go="recipes"]')).toBeVisible();
- await page.locator('[data-atlas-select="training"]').click();
- await expect(page.locator('[data-atlas-path="training"]')).toHaveClass('on');
- await page.locator('.constellation').scrollIntoViewIfNeeded();
- const capture=testInfo.outputPath(`${testInfo.project.name}-atlas.png`);
- await page.screenshot({path:capture,animations:'disabled'});await testInfo.attach('atlas',{path:capture,contentType:'image/png'});
+ const first=page.locator('[data-pulse="0"]');await first.click();
+ await expect(first).toHaveAttribute('aria-pressed','true');
+ await first.press('End');await expect(page.locator('[data-pulse="8"]')).toBeFocused();
+ await expect(page.locator('[data-pulse="8"]')).toHaveAttribute('aria-pressed','true');
+ await first.focus();await first.press('ArrowRight');
+ await expect(page.locator('[data-pulse="1"]')).toBeFocused();
+ await expect(page.locator('#dp-detail [data-go="program"]')).toBeVisible();
+ await expect(page.locator('.dp-c-time')).toHaveText('08:00');
+ await page.locator('.day-pulse').scrollIntoViewIfNeeded();
+ const capture=testInfo.outputPath(`${testInfo.project.name}-day-dial.png`);
+ await page.screenshot({path:capture,animations:'disabled'});await testInfo.attach('day-dial',{path:capture,contentType:'image/png'});
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('nutripilot_v7')).profile)).toEqual(before);
- await expect(page).toHaveURL(/#modules$/);
- await page.locator('#constellation-detail [data-go="training"]').click();
+ const training=await page.locator('.dp-node').evaluateAll(els=>els.findIndex(el=>el.querySelector('svg')&&el.getAttribute('aria-label').startsWith('18:00')));
+ expect(training).toBeGreaterThan(-1);
+ await page.locator(`[data-pulse="${training}"]`).click();
+ await page.locator('#dp-detail [data-go="training"]').click();
  await expect(page).toHaveURL(/#training$/);await expect(page.locator('.lock-overlay')).toBeVisible();
 });
 
-test('Atlas stays inside narrow screens, respects reduced motion and reverses RTL arrow navigation',async({page})=>{
+test('Day dial stays inside narrow screens, plays the day, respects reduced motion and reverses RTL arrows',async({page})=>{
  await page.emulateMedia({reducedMotion:'reduce'});await seed(page,'ar');await page.goto('/#modules');
  for(const width of [320,390,820,1440]){
   await page.setViewportSize({width,height:900});
-  const outside=await page.locator('.constellation,.constellation-node,.constellation-copy>.btn').evaluateAll(els=>els.some(el=>{const r=el.getBoundingClientRect();return r.left < -1 || r.right>document.documentElement.clientWidth+1;}));
-  expect(outside,`Atlas bounds at ${width}`).toBe(false);
+  const outside=await page.locator('.day-pulse,.dp-node,.dp-open').evaluateAll(els=>els.some(el=>{const r=el.getBoundingClientRect();return r.left < -1 || r.right>document.documentElement.clientWidth+1;}));
+  expect(outside,`Day dial bounds at ${width}`).toBe(false);
  }
- const first=page.locator('[data-atlas-select="nutrition"]');await first.focus();await first.press('ArrowLeft');
- await expect(page.locator('[data-atlas-select="recipes"]')).toBeFocused();
- expect(await page.locator('.constellation-core').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
- expect(await page.locator('.constellation-lines path.on').evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+ const first=page.locator('[data-pulse="1"]');await first.focus();await first.press('ArrowLeft');
+ await expect(page.locator('[data-pulse="2"]')).toBeFocused();
+ expect(await page.locator('.dp-node').first().evaluate(el=>getComputedStyle(el).animationName)).toBe('none');
+ await page.locator('[data-pulse-play]').click();await expect(page.locator('.day-pulse.playing')).toHaveCount(1);
+ await expect(page.locator('[data-pulse="1"]')).toHaveAttribute('aria-pressed','true',{timeout:4000});
+ await page.locator('[data-pulse-play]').click();await expect(page.locator('.day-pulse.playing')).toHaveCount(0);
 });
 
 test('NEXUS derives live actions from logs, explains them and preserves manual entry',async({page},testInfo)=>{
