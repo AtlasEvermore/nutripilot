@@ -17,6 +17,19 @@ const copy = {
   ownerSignInDetail: ['Entre com seu e-mail e sua senha.', 'Sign in with your email and password.'],
   ownerEmail: ['E-mail', 'Email'],
   ownerSignInError: ['E-mail ou senha inválidos.', 'Invalid email or password.'],
+  setupLink: ['Criar ou redefinir senha', 'Create or reset password'],
+  setupTitle: ['Criar ou redefinir senha', 'Create or reset password'],
+  setupDetail: ['Informe o e-mail do proprietário. Enviaremos um código de 6 dígitos.', 'Enter the owner email. We will send a 6-digit code.'],
+  setupSend: ['Enviar código', 'Send code'],
+  setupSent: ['Se o e-mail estiver correto, o código chega em instantes. Ele vale 15 minutos.', 'If the email is correct, the code arrives shortly. It is valid for 15 minutes.'],
+  setupCode: ['Código recebido por e-mail', 'Code from email'],
+  newPassword: ['Nova senha (mínimo 12 caracteres)', 'New password (at least 12 characters)'],
+  confirmPassword: ['Repita a nova senha', 'Repeat the new password'],
+  setupSave: ['Salvar senha e entrar', 'Save password and sign in'],
+  backToLogin: ['Voltar para o login', 'Back to sign-in'],
+  weak: ['A senha precisa ter pelo menos 12 caracteres.', 'The password must have at least 12 characters.'],
+  mismatch: ['As senhas não são iguais.', 'The passwords do not match.'],
+  setup_code: ['Código inválido ou expirado. Peça um novo código.', 'Invalid or expired code. Request a new code.'],
   id: ['Identificador', 'Operator ID'], password: ['Senha', 'Password'], code: ['Código do autenticador', 'Authenticator code'],
   enter: ['Entrar', 'Sign in'], logout: ['Sair', 'Sign out'], loading: ['Carregando…', 'Loading…'],
   disabled: ['O acesso administrativo ainda está desativado neste ambiente.', 'Administrator access is disabled in this environment.'],
@@ -112,13 +125,24 @@ async function request(path, body, raw = false) {
   return raw ? res.blob() : res.json();
 }
 function loginView(error) {
+  setupStep = null;
   applyTheme();
   const id = passwordOnly
     ? `<label>${t('ownerEmail')}<input name="id" type="email" autocomplete="username" required maxlength="254"></label>`
     : `<label>${t('id')}<input name="id" autocomplete="username" required maxlength="48"></label>`;
   const code = passwordOnly ? '' : `<label>${t('code')}<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>`;
-  const form = `<p class="muted">${t(passwordOnly ? 'ownerSignInDetail' : 'signInDetail')}</p><form class="login-form" id="admin-login">${id}<label>${t('password')}<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>${code}<button class="primary">${t('enter')}</button></form>`;
+  const setup = passwordOnly ? `<button type="button" class="link-button" data-owner-setup>${t('setupLink')}</button>` : '';
+  const form = `<p class="muted">${t(passwordOnly ? 'ownerSignInDetail' : 'signInDetail')}</p><form class="login-form" id="admin-login">${id}<label>${t('password')}<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>${code}<button class="primary">${t('enter')}</button></form>${setup}`;
   mainRoot.innerHTML = `<main id="main" tabindex="-1" class="login-shell"><section class="login-intro">${brand()}<h1>NutriPilot<br>Command Center</h1><p>Intelligent Business &amp; Performance Management</p></section><section class="inset login-card"><div class="login-controls">${preferences()}</div><h2>${t('signIn')}</h2><div id="login-feedback">${error ? notice(error,true) : ''}</div>${error==='disabled' ? '' : form}</section></main>`;
+}
+let setupEmail = '', setupStep = null;
+function setupView(step = 'email', message = '', isError = false) {
+  setupStep = step;
+  applyTheme();
+  const body = step === 'email'
+    ? `<p class="muted">${t('setupDetail')}</p><form class="login-form" id="owner-code"><label>${t('ownerEmail')}<input name="email" type="email" autocomplete="username" required maxlength="254" value="${safe(setupEmail)}"></label><button class="primary">${t('setupSend')}</button></form>`
+    : `<form class="login-form" id="owner-password"><label>${t('setupCode')}<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><label>${t('newPassword')}<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="256"></label><label>${t('confirmPassword')}<input name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="256"></label><button class="primary">${t('setupSave')}</button></form>`;
+  mainRoot.innerHTML = `<main id="main" tabindex="-1" class="login-shell"><section class="login-intro">${brand()}<h1>NutriPilot<br>Command Center</h1><p>Intelligent Business &amp; Performance Management</p></section><section class="inset login-card"><div class="login-controls">${preferences()}</div><h2>${t('setupTitle')}</h2><div id="login-feedback">${message ? notice(message,isError) : ''}</div>${body}<button type="button" class="link-button" data-owner-login>${t('backToLogin')}</button></section></main>`;
 }
 function shell() {
   applyTheme();
@@ -213,7 +237,42 @@ async function load() {
     feedback.innerHTML = notice(copy[error.message] ? error.message : 'unavailable',true);
   } finally { result.removeAttribute('aria-busy'); }
 }
+mainRoot.addEventListener('click', event => {
+  if (event.target.closest('[data-owner-setup]')) { setupView(); mainRoot.querySelector('input')?.focus(); }
+  else if (event.target.closest('[data-owner-login]')) { loginView(); mainRoot.querySelector('input')?.focus(); }
+});
 mainRoot.addEventListener('submit', async event => {
+  if (event.target.id === 'owner-code' || event.target.id === 'owner-password') {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const form = event.target, button = form.querySelector('button.primary'), feedback = document.getElementById('login-feedback');
+    const data = Object.fromEntries(new FormData(form));
+    if (form.id === 'owner-password') {
+      if (data.password.length < 12) { feedback.innerHTML = notice('weak',true); return; }
+      if (data.password !== data.confirm) { feedback.innerHTML = notice('mismatch',true); form.elements.confirm.value=''; form.elements.confirm.focus(); return; }
+    }
+    button.disabled = true;
+    feedback.innerHTML = notice('loading');
+    try {
+      if (form.id === 'owner-code') {
+        setupEmail = data.email.trim();
+        await request('owner/code', { email:setupEmail });
+        setupView('code', 'setupSent');
+        mainRoot.querySelector('input[name="code"]')?.focus();
+      } else {
+        session = await request('owner/password', { email:setupEmail, code:data.code, password:data.password });
+        passwordOnly = true;
+        shell();
+        document.getElementById('main').focus();
+        await load();
+      }
+    } catch (error) {
+      if (form.elements.password) { form.elements.password.value=''; form.elements.confirm.value=''; }
+      feedback.innerHTML = notice(copy[error.message] ? error.message : 'unavailable',true);
+      button.disabled = false;
+    }
+    return;
+  }
   event.preventDefault();
   if (event.target.matches('#filters') && readFilters(event.target)) { await load(); return; }
   if (!event.target.matches('#admin-login')) return;
@@ -254,7 +313,7 @@ mainRoot.addEventListener('change', event => {
     applyTheme();
   } else if (el.dataset.pref==='locale') {
     locale=el.value;save('np-command-lang',locale);
-    if (session) { shell();void load(); } else loginView();
+    if (session) { shell();void load(); } else if (setupStep) setupView(setupStep); else loginView();
     mainRoot.querySelector('[data-pref="locale"]')?.focus();
   } else if (el.name==='period') {
     mainRoot.querySelectorAll('[data-custom]').forEach(label => { label.hidden=el.value!=='custom'; });

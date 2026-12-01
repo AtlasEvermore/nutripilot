@@ -64,3 +64,50 @@ for (const method of ['MFA', 'owner email']) test(`Admin dashboard signs in with
     await rm(dir,{recursive:true,force:true});
   }
 });
+
+test('Owner can open the e-mail password setup from the sign-in screen', async ({ page }) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'np-command-setup-'));
+  const socket = net.createServer();
+  socket.listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = socket.address().port, origin = 'http://127.0.0.1:' + port;
+  await new Promise(resolve => socket.close(resolve));
+  const appRoot = path.resolve(import.meta.dirname, '../../../nutripilot-france-hotmart-final-v4');
+  const child = spawn(process.execPath, ['server.mjs'], { cwd: appRoot, stdio: 'ignore', env: { ...process.env,
+    NODE_ENV: 'test', STORAGE_BACKEND: 'files', PORT: String(port), DATA_DIR: dir, APP_URL: origin,
+    ACCESS_TOKEN_SECRET: 'isolated-browser-setup-secret-never-production', NP_COMMAND_ORIGIN: origin,
+    NP_COMMAND_OPERATORS: '', NP_COMMAND_OWNER_EMAIL: 'setup-owner@example.test', AI_ENABLED: 'false', FX_URL: 'http://127.0.0.1:1',
+    BACKUP_ENCRYPTION_KEY: '', RESEND_API_KEY: '', RESEND_FROM: '',
+  } });
+  test.setTimeout(60000);
+  try {
+    await expect.poll(async () => fetch(origin + '/api/health').then(r => r.ok).catch(() => false)).toBe(true);
+    const errors = []; page.on('pageerror', e => errors.push(e.message));
+    await page.goto(origin + '/command-center');
+    await page.getByRole('button', { name: 'Criar ou redefinir senha' }).click();
+    await expect(page.getByRole('heading', { name: 'Criar ou redefinir senha' })).toBeVisible();
+    await page.getByLabel('E-mail').fill('setup-owner@example.test');
+    // Without an e-mail provider the server reports that the code could not be sent.
+    await page.getByRole('button', { name: 'Enviar código' }).click();
+    await expect(page.getByRole('alert')).toContainText('indisponível');
+    await page.route('**/api/command-center/owner/code', route => route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+    await page.getByRole('button', { name: 'Enviar código' }).click();
+    await expect(page.getByLabel('Código recebido por e-mail')).toBeVisible();
+    await page.getByLabel('Código recebido por e-mail').fill('123456');
+    await page.getByLabel('Nova senha (mínimo 12 caracteres)').fill('first-owner-password');
+    await page.getByLabel('Repita a nova senha').fill('different-password');
+    await page.getByRole('button', { name: 'Salvar senha e entrar' }).click();
+    await expect(page.getByRole('alert')).toContainText('não são iguais');
+    await page.getByLabel('Repita a nova senha').fill('first-owner-password');
+    await page.getByRole('button', { name: 'Salvar senha e entrar' }).click();
+    await expect(page.getByRole('alert')).toContainText('Código inválido ou expirado');
+    await page.getByRole('button', { name: 'Voltar para o login' }).click();
+    await expect(page.getByRole('heading', { name: 'Acesso administrativo' })).toBeVisible();
+    const width = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(width).toBeLessThanOrEqual(0);
+    expect(errors).toEqual([]);
+  } finally {
+    if (child.exitCode === null) { const done = once(child, 'exit'); child.kill(); await done; }
+    await rm(dir, { recursive: true, force: true });
+  }
+});

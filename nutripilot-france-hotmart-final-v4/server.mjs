@@ -1538,6 +1538,7 @@ function mutateCommand(fn) {
 }
 const commandCenter = createCommandCenter({
   mutate: mutateCommand, readState: commandState, rateLimit, readJson,
+  sendOwnerCode: (email, code) => sendAccessEmail(email, code, 'pt'),
   listAccounts: async () => {
     if (storage) return storage.commandAccounts();
     const rows = Object.entries(await loadEntitlements());
