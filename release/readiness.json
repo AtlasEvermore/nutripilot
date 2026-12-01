@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "f1f808303b40befca727fc3f4b9c10babdfac505",
+  "applicationTree": "6f3c09f6a3e41144c485d22724a9254546aec262",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T18:13:30Z",
+        "verifiedAt": "2026-12-01T20:28:41Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore f1f808303b40befca727fc3f4b9c10babdfac505 (tela Planos no modo dia, somente interface, aprovada pelo proprietário): npm run check, npm test (103) e 82 testes de navegador Chromium aprovados; modo noite idêntico."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 6f3c09f6a3e41144c485d22724a9254546aec262 (Meus apps: relógio de 24 h no lugar da órbita, somente interface, aprovado pelo proprietário): npm run check, npm test (103) e 82 testes de navegador Chromium aprovados."
         ]
       },
       "expiry_alert": {
