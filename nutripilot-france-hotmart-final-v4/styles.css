@@ -4469,6 +4469,7 @@ html.cosmos[data-appearance=day] .plans-steps i{color:#2f5a08;border-color:#9fbc
 html.cosmos[data-appearance=day] .pl-txt b{filter:brightness(.8) saturate(1.1)}
 html.cosmos[data-appearance=day] :is(.app-head,.quantum-workspace .app-head){background:#cbd6e2!important}
 
+<<<<<<< HEAD
 /* 28.0 · Uma journée avec NutriPilot: 24 h dial on Mes apps (replaces the Atlas orbit). */
 .day-pulse{--dp-day-a:#ffd27a;--dp-day-b:#c8ff3e;--dp-night:#6b5cf0;--dp-ink:#eaf6ff;--dp-soft:rgba(214,236,255,.62);--dp-line:rgba(214,236,255,.28);position:relative;margin:26px 0 8px;padding:20px 16px 16px;border-radius:28px;border:1px solid rgba(126,249,255,.16);background:radial-gradient(90% 60% at 50% 38%,rgba(107,92,240,.16),transparent 70%),linear-gradient(170deg,rgba(14,22,48,.92),rgba(5,9,22,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 30px 60px -36px rgba(0,0,0,.8);overflow:hidden;isolation:isolate}
 .dp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4527,3 +4528,28 @@ html.cosmos[data-appearance=day] .dp-d-ico{color:#fff}
 html.cosmos[data-appearance=day] .dp-detail p{color:#2c4555}
 html.cosmos[data-appearance=day] .dp-open{background:#0f2436;color:#fff}
 html.cosmos[data-appearance=day] .dp-node.past{filter:none;opacity:.8}
+=======
+/* 26.2 Day: Plans (store) — light, sober card; night look unchanged. */
+html.cosmos[data-appearance=day] .store-plans .plans-intro h1{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:#0f2436;-webkit-text-fill-color:#0f2436}
+html.cosmos[data-appearance=day] .store-plans .plans-intro>p{color:#3a5668}
+html.cosmos[data-appearance=day] .holo-plan{background:#fff;border:1px solid #d3e1e8;box-shadow:0 18px 40px -24px rgba(15,36,54,.35)}
+html.cosmos[data-appearance=day] .holo-plan::before{display:none}
+html.cosmos[data-appearance=day] .holo-plan::after{inset:0;border-radius:28px;background:linear-gradient(180deg,#f4f8f1,#fff 45%);background-size:auto}
+html.cosmos[data-appearance=day] .hp-orbit::before{border-color:#c9d8df}
+html.cosmos[data-appearance=day] .hp-core{background:radial-gradient(circle,#eef6e2,#fff 70%);box-shadow:0 0 0 1px #cfe2b5 inset}
+html.cosmos[data-appearance=day] .hp-dot{background:radial-gradient(circle at 35% 35%,#d9f29a,#8cc63f 55%,#5d9a1e);box-shadow:0 4px 12px rgba(93,154,30,.35)}
+html.cosmos[data-appearance=day] .hp-node{background:#fff;border:1px solid #d3e1e8;color:var(--mcl,#1d4357);box-shadow:0 4px 10px -4px rgba(15,36,54,.25)}
+html.cosmos[data-appearance=day] .hp-tag{color:#2f5a08;border-color:#bcd79a;background:#eef6e2}
+html.cosmos[data-appearance=day] .holo-plan h2{color:#0f2436}
+html.cosmos[data-appearance=day] .hp-price b{color:#0f2436;text-shadow:none}
+html.cosmos[data-appearance=day] .hp-price small{color:#3a5668}
+html.cosmos[data-appearance=day] .hp-sub{color:#1d4357}
+html.cosmos[data-appearance=day] .hp-trust{color:#3a5668}
+html.cosmos[data-appearance=day] .hp-trust .ico{color:#3d7a12}
+html.cosmos[data-appearance=day] .hp-account{color:#3a5668}
+html.cosmos[data-appearance=day] .hp-account .link-btn{color:#0f4c5c}
+html.cosmos[data-appearance=day] .holo-plan .period-toggle{background:#eef3f5;border-color:#d3e1e8}
+html.cosmos[data-appearance=day] .hp-mod{background:#fff;border:1px solid #d8e5eb;color:#1d3a4c;box-shadow:0 2px 6px -3px rgba(15,36,54,.15)}
+html.cosmos[data-appearance=day] .hp-mod .ico{color:var(--mcl,#1d4357);filter:none}
+html.cosmos[data-appearance=day] .hp-restore{border-color:#c6d8e0;background:#fff;color:#0f4c5c}
+>>>>>>> origin/main
