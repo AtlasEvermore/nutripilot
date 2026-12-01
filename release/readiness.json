@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "8ec170aa270f9a2bae9c3acfe05e551c344a0703",
+  "applicationTree": "8dbdfdca5b741d369898f1671fcd011c456eb806",
   "channels": [
     "ios"
   ],
@@ -17,10 +17,10 @@
       },
       "independent_backup": {
         "status": "verified",
-        "verifiedAt": "2026-11-30T16:48:03Z",
+        "verifiedAt": "2026-12-01T12:38:27Z",
         "verifiedBy": "development-agent and owner",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-30.md: six authenticated files in the encrypted production snapshot; owner confirmed the snapshot and separate recovery-key file reached the owner computer outside Railway"
+          "release/PREPARE_EVIDENCE_2026-12-01.md: encrypted verification before writing in the Railway console and owner confirmed both downloads on 2026-12-01; host filesystem hash was not checked"
         ]
       },
       "restore_drill": {
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-11-30T17:00:40Z",
+        "verifiedAt": "2026-12-01T13:32:26Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-30.md: manual Railway GitHub workflow reviewed; it requires the current tip of main, both successful checks and the prepare gate before deploying. Automatic branch deploy disconnected; Railway Wait for CI activation not claimed"
+          "release/PREPARE_EVIDENCE_2026-12-01.md: Árvore 8dbdfdca5b741d369898f1671fcd011c456eb806: npm run check, npm test (103 aprovados) e testes do painel no Chromium desktop/mobile aprovados, incluindo criação e redefinição de senha por código de e-mail. Deploy manual pelo workflow Railway, que exige a ponta de main com as duas verificações aprovadas e o gate prepare."
         ]
       },
       "expiry_alert": {

@@ -61,7 +61,7 @@ export async function provisionOperator(id, role, password) {
   }
   return { id, role, passwordHash: `${salt.toString('hex')}:${digest.toString('hex')}`, totp };
 }
-function configuredOperators(raw) {
+function configuredOperators(raw, { requireTotp = true } = {}) {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 20) return new Map();
@@ -69,7 +69,7 @@ function configuredOperators(raw) {
     for (const entry of parsed) {
       const match = /^([a-f0-9]{48}):([a-f0-9]{128})$/.exec(entry.passwordHash);
       const secret = decodeTotpSecret(entry.totp);
-      if (!/^[a-z0-9][a-z0-9_-]{2,47}$/.test(entry.id) || !Object.hasOwn(roles, entry.role) || !match || !secret || operators.has(entry.id)) return new Map();
+      if (!/^[a-z0-9][a-z0-9_-]{2,47}$/.test(entry.id) || !Object.hasOwn(roles, entry.role) || !match || (requireTotp && !secret) || operators.has(entry.id)) return new Map();
       operators.set(entry.id, { id: entry.id, role: entry.role, secret, salt: Buffer.from(match[1], 'hex'), digest: Buffer.from(match[2], 'hex'), revision: hash(`${entry.role}:${entry.passwordHash}:${entry.totp}`) });
     }
     return operators;
@@ -120,8 +120,29 @@ function compactAccount(row, identity) {
 }
 const unavailable = reason => ({ value: null, reason });
 
-export function createCommandCenter({ env = process.env, mutate, readState, listAccounts, loadUser, loadInsights, loadApple, health, rateLimit, readJson, now = Date.now }) {
-  const operators = configuredOperators(env.NP_COMMAND_OPERATORS);
+export function createCommandCenter({ env = process.env, mutate, readState, listAccounts, loadUser, loadInsights, loadApple, health, rateLimit, readJson, sendOwnerCode, now = Date.now }) {
+  const ownerEmail = cleanText(env.NP_COMMAND_OWNER_EMAIL, 255).toLowerCase();
+  const passwordOnly = Boolean(ownerEmail);
+  const operators = configuredOperators(env.NP_COMMAND_OPERATORS, { requireTotp: !passwordOnly });
+  const ownerValid = passwordOnly && emailPattern.test(ownerEmail) && ownerEmail.length <= 254;
+  const setupAvailable = ownerValid && typeof sendOwnerCode === 'function';
+  if (passwordOnly) {
+    const owner = operators.get('owner');
+    operators.clear();
+    if (ownerValid && owner?.role === 'super_admin') {
+      operators.set(owner.id, { ...owner, revision: hash(`password:${ownerEmail}:${owner.revision}`) });
+    }
+  }
+  // Password set by the owner through the e-mail code flow; it takes precedence over the variable.
+  const storedOwner = state => {
+    const match = /^([a-f0-9]{48}):([a-f0-9]{128})$/.exec(state?.ownerCredential?.passwordHash || '');
+    if (!ownerValid || !match) return null;
+    return { id: 'owner', role: 'super_admin', salt: Buffer.from(match[1], 'hex'), digest: Buffer.from(match[2], 'hex'), revision: hash(`stored:${ownerEmail}:${state.ownerCredential.passwordHash}`) };
+  };
+  const actorFor = (id, state) => (passwordOnly && id === 'owner' && storedOwner(state)) || operators.get(id);
+  const loginMode = passwordOnly ? 'password' : 'totp';
+  const signInError = { error: 'sign_in', loginMode };
+  const sessionDetails = actor => ({ role: actor.role, permissions: roles[actor.role], loginMode });
   const production = env.NODE_ENV === 'production';
   const origin = env.NP_COMMAND_ORIGIN;
   let configuredOrigin;
@@ -129,7 +150,7 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
     const parsed = new URL(origin);
     if (parsed.origin === origin && (parsed.protocol === 'https:' || (!production && parsed.protocol === 'http:' && ['localhost','127.0.0.1'].includes(parsed.hostname)))) configuredOrigin = parsed.origin;
   } catch {}
-  const enabled = operators.size > 0 && Boolean(configuredOrigin);
+  const enabled = (operators.size > 0 || setupAvailable) && Boolean(configuredOrigin);
   const cookieName = production || configuredOrigin?.startsWith('https:') ? COOKIE : 'np_command_local';
   const makeCookie = (id, age) => `${cookieName}=${id}; Path=/api/command-center; HttpOnly; SameSite=Strict; Max-Age=${age}${cookieName === COOKIE ? '; Secure' : ''}`;
   const cookie = req => String(req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith(cookieName + '='))?.slice(cookieName.length + 1) || '';
@@ -155,7 +176,7 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
     const key = hash(raw);
     const state = await readState();
     const session = state.sessions?.[key];
-    const actor = operators.get(session?.id);
+    const actor = actorFor(session?.id, state);
     if (!actor || session.exp <= now() || actor.revision !== session.revision) return null;
     return { actor, key };
   }
@@ -163,30 +184,80 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
     const address = req.socket?.remoteAddress || 'unknown';
     if (!await rateLimit('command:global', 80, LOGIN_WINDOW) || !await rateLimit('command:network:' + address, 35, LOGIN_WINDOW)) return reply(res, 429, { error: 'rate' });
     const input = await readJson(req, 4096);
-    const id = cleanText(input.id, 48).toLowerCase();
+    const identity = cleanText(input.id, passwordOnly ? 255 : 48).toLowerCase();
+    const id = passwordOnly ? (identity === ownerEmail ? 'owner' : '') : identity;
     const password = typeof input.password === 'string' && input.password.length <= 256 ? input.password : '';
-    const code = cleanText(input.code, 8);
     if (!await rateLimit('command:operator:' + id, 8, LOGIN_WINDOW)) return reply(res, 429, { error: 'rate' });
-    const actor = operators.get(id);
+    const actor = actorFor(id, passwordOnly ? await readState() : null);
     const digest = await scrypt(password, actor?.salt || dummySalt, 64);
+    const passwordMatches = equal(digest, actor?.digest || dummyDigest) && Boolean(actor);
+    const code = cleanText(input.code, 8);
     const step = Math.floor(now() / 30000);
-    const matchedStep = actor && /^\d{6}$/.test(code) && [step, step - 1, step + 1].find(candidate => equal(Buffer.from(code), Buffer.from(totpAt(actor.secret, candidate))));
+    const matchedStep = !passwordOnly && actor && /^\d{6}$/.test(code) && [step, step - 1, step + 1].find(candidate => equal(Buffer.from(code), Buffer.from(totpAt(actor.secret, candidate))));
     const raw = crypto.randomBytes(32).toString('base64url');
     const result = await mutate(state => {
       state.used ||= {};
       state.sessions ||= {};
       state.sessions = Object.fromEntries(Object.entries(state.sessions).filter(([, session]) => session.exp > now()));
-      if (!equal(digest, actor?.digest || dummyDigest) || !matchedStep || (state.used[id] || 0) >= matchedStep || Object.keys(state.sessions).length >= 100) {
+      const secondFactorMatches = passwordOnly || (matchedStep && (state.used[id] || 0) < matchedStep);
+      if (!passwordMatches || !secondFactorMatches || Object.keys(state.sessions).length >= 100) {
         audit(state, 'login_denied');
         return false;
       }
-      state.used[id] = matchedStep;
+      if (!passwordOnly) state.used[id] = matchedStep;
+      if (actorFor(id, state)?.revision !== actor.revision) { audit(state, 'login_denied'); return false; }
       state.sessions[hash(raw)] = { id, revision: actor.revision, exp: now() + SESSION_MS };
       audit(state, 'login', actor);
       return true;
     });
-    if (!result) return reply(res, 401, { error: 'sign_in' });
-    return reply(res, 200, { role: actor.role, permissions: roles[actor.role] }, { 'Set-Cookie': makeCookie(raw, SESSION_MS / 1000) });
+    if (!result) return reply(res, 401, signInError);
+    return reply(res, 200, sessionDetails(actor), { 'Set-Cookie': makeCookie(raw, SESSION_MS / 1000) });
+  }
+  async function setupCode(req, res) {
+    const address = req.socket?.remoteAddress || 'unknown';
+    if (!await rateLimit('command:setup:global', 20, LOGIN_WINDOW) || !await rateLimit('command:setup:network:' + address, 6, LOGIN_WINDOW)) return reply(res, 429, { error: 'rate' });
+    const input = await readJson(req, 2048);
+    const email = cleanText(input.email, 255).toLowerCase();
+    if (email !== ownerEmail) return reply(res, 200, { ok: true });
+    if (!await rateLimit('command:setup:owner', 5, LOGIN_WINDOW)) return reply(res, 429, { error: 'rate' });
+    const code = String(crypto.randomInt(100000, 1000000));
+    await mutate(state => { state.ownerSetup = { codeHash: hash(`setup:${code}`), exp: now() + 15 * 60000, tries: 0 }; audit(state, 'password_code'); });
+    let sent = false;
+    try { sent = await sendOwnerCode(ownerEmail, code); } catch {}
+    if (!sent) { await mutate(state => { delete state.ownerSetup; }); return reply(res, 503, { error: 'unavailable' }); }
+    return reply(res, 200, { ok: true });
+  }
+  async function setupPassword(req, res) {
+    const address = req.socket?.remoteAddress || 'unknown';
+    if (!await rateLimit('command:setup:global', 20, LOGIN_WINDOW) || !await rateLimit('command:setup:network:' + address, 12, LOGIN_WINDOW)) return reply(res, 429, { error: 'rate' });
+    const input = await readJson(req, 4096);
+    const email = cleanText(input.email, 255).toLowerCase();
+    const code = cleanText(input.code, 8);
+    const password = typeof input.password === 'string' ? input.password : '';
+    if (password.length < 12 || password.length > 256) return reply(res, 400, { error: 'weak' });
+    const salt = crypto.randomBytes(24);
+    const digest = await scrypt(password, salt, 64);
+    const passwordHash = `${salt.toString('hex')}:${digest.toString('hex')}`;
+    const raw = crypto.randomBytes(32).toString('base64url');
+    const actor = await mutate(state => {
+      const pending = state.ownerSetup;
+      if (!pending || pending.exp <= now() || pending.tries >= 5) { delete state.ownerSetup; audit(state, 'password_denied'); return null; }
+      if (email !== ownerEmail || !/^\d{6}$/.test(code) || !equal(Buffer.from(hash(`setup:${code}`)), Buffer.from(pending.codeHash))) {
+        pending.tries += 1;
+        audit(state, 'password_denied');
+        return null;
+      }
+      delete state.ownerSetup;
+      state.ownerCredential = { passwordHash, setAt: new Date(now()).toISOString() };
+      const owner = storedOwner(state);
+      // A new password ends every earlier owner session.
+      state.sessions = Object.fromEntries(Object.entries(state.sessions || {}).filter(([, session]) => session.id !== 'owner' && session.exp > now()));
+      state.sessions[hash(raw)] = { id: 'owner', revision: owner.revision, exp: now() + SESSION_MS };
+      audit(state, 'password_set', owner);
+      return owner;
+    });
+    if (!actor) return reply(res, 401, { error: 'setup_code' });
+    return reply(res, 200, sessionDetails(actor), { 'Set-Cookie': makeCookie(raw, SESSION_MS / 1000) });
   }
   const permission = (actor, key) => roles[actor.role].includes(key);
   const record = (event, actor) => mutate(state => audit(state, event, actor));
@@ -271,8 +342,10 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
     }
     try {
       if (action === 'session' && method === 'POST') { await login(req, res); return true; }
+      if (setupAvailable && action === 'owner/code' && method === 'POST') { await setupCode(req, res); return true; }
+      if (setupAvailable && action === 'owner/password' && method === 'POST') { await setupPassword(req, res); return true; }
       const session = await getSession(req);
-      if (!session) return reply(res, 401, { error: 'sign_in' }), true;
+      if (!session) return reply(res, 401, signInError), true;
       const { actor, key } = session;
       if (!await rateLimit('command:session:' + key, 120, 60000)) return reply(res, 429, { error: 'rate' }), true;
       if (action === 'logout' && method === 'POST') {
@@ -281,7 +354,7 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
       }
       const usersAction = action === 'users' || action === 'users/export';
       if (method !== (usersAction ? 'POST' : 'GET')) return reply(res, 405, { error: 'method' }), true;
-      if (action === 'session') return reply(res, 200, { role: actor.role, permissions: roles[actor.role] }), true;
+      if (action === 'session') return reply(res, 200, sessionDetails(actor)), true;
       const required = { users: 'users', 'users/export': 'export', health: 'operations', audit: 'audit' }[action];
       if (required && !permission(actor, required)) return reply(res, 403, { error: 'permission' }), true;
       const params = usersAction

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { gzipSync } from 'node:zlib';
-import { accountRecord, decodeTotpSecret, provisionOperator, totpAt } from '../ops/command-center.mjs';
+import { accountRecord, createCommandCenter, decodeTotpSecret, provisionOperator, totpAt } from '../ops/command-center.mjs';
 import { downloadSummary, importDownloads, mergeDownloadReport } from '../ops/command-apple.mjs';
 
 const APP = '6826838334';
@@ -44,7 +44,7 @@ test('Command directory includes verified accounts only, keeps dates unknown for
   assert.equal(accountRecord('review@example.test',{...valid,source:'review'}),null);
 });
 
-async function boot(t, operators, ledger) {
+async function boot(t, operators, ledger, ownerEmail = '') {
   const root = path.resolve(import.meta.dirname,'..');
   const dir = await fs.mkdtemp(path.join(os.tmpdir(),'nutripilot-command-test-'));
   await fs.mkdir(path.join(dir,'users'));
@@ -58,7 +58,7 @@ async function boot(t, operators, ledger) {
   await new Promise(resolve=>service.close(resolve));
   const origin='http://127.0.0.1:'+port;
   const child=spawn(process.execPath,['server.mjs'],{cwd:root,env:{...process.env, NODE_ENV:'test',STORAGE_BACKEND:'files',APP_URL:origin,NP_COMMAND_ORIGIN:origin,
-    NP_COMMAND_OPERATORS:JSON.stringify(operators),AI_ENABLED:'false',FX_URL:'http://127.0.0.1:1',PORT:String(port),DATA_DIR:dir,ACCESS_TOKEN_SECRET:'synthetic-command-test-access-secret',
+    NP_COMMAND_OPERATORS:JSON.stringify(operators),NP_COMMAND_OWNER_EMAIL:ownerEmail,AI_ENABLED:'false',FX_URL:'http://127.0.0.1:1',PORT:String(port),DATA_DIR:dir,ACCESS_TOKEN_SECRET:'synthetic-command-test-access-secret',
     BACKUP_ENCRYPTION_KEY:'',RESEND_API_KEY:'',RESEND_FROM:''},stdio:['ignore','ignore','ignore']});
   t.after(async()=>{if(child.exitCode===null){const done=once(child,'exit');child.kill();await done;} await fs.rm(dir,{recursive:true,force:true});});
   for(let i=0;i<120;i++){
@@ -128,6 +128,30 @@ test('HTTP command center enforces MFA, origin, role permissions, pagination, ex
   assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
 });
 
+test('Owner email mode accepts only the configured email and password, without a code', async t => {
+  const password = 'synthetic-owner-password-tests';
+  const email = 'owner@example.test';
+  const { totp: _unused, ...owner } = await provisionOperator('owner', 'super_admin', password);
+  const other = await provisionOperator('other', 'super_admin', password);
+  const { origin } = await boot(t, [owner, other], {}, email);
+  const url = origin + '/api/command-center/session';
+  const login = (id, inputPassword) => fetch(url, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, password: inputPassword }),
+  });
+  const anonymous = await fetch(url);
+  assert.equal(anonymous.status, 401);
+  assert.deepEqual(await anonymous.json(), { error: 'sign_in', loginMode: 'password' });
+  for (const id of ['owner', 'other', 'other@example.test']) assert.equal((await login(id, password)).status, 401);
+  assert.equal((await login(email, 'incorrect password')).status, 401);
+  const valid = await login(email.toUpperCase(), password);
+  assert.equal(valid.status, 200);
+  assert.match(valid.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);
+  assert.equal((await valid.json()).role, 'super_admin');
+  for (let attempt = 0; attempt < 6; attempt++) assert.equal((await login(email, 'incorrect password')).status, 401);
+  assert.equal((await login(email, password)).status, 429);
+});
+
 test('App Store Connect sync authenticates only Apple API requests and verifies every report segment', async () => {
   const { createAppleToken, fetchAppleDownloads } = await import('../ops/command-apple-api.mjs');
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve:'prime256v1' });
@@ -160,4 +184,65 @@ test('App Store Connect sync authenticates only Apple API requests and verifies 
   await assert.rejects(fetchAppleDownloads({appId:APP,processingDate,token,fetcher}),/integrity check/);
   meta.attributes.url='https://127.0.0.1/segment';
   await assert.rejects(fetchAppleDownloads({appId:APP,processingDate,token,fetcher}),/Unexpected report segment host/);
+});
+
+test('Owner creates and resets the panel password with an e-mail code, without a terminal', async () => {
+  const origin = 'https://admin.example.test', email = 'owner@example.test';
+  let state = {}, clock = Date.parse('2026-12-01T12:00:00Z'), mailed = [], mailOk = true;
+  const center = createCommandCenter({
+    env: { NODE_ENV: 'production', NP_COMMAND_ORIGIN: origin, NP_COMMAND_OWNER_EMAIL: email },
+    mutate: async fn => fn(state), readState: async () => state, rateLimit: async () => true,
+    readJson: async req => req.body, sendOwnerCode: async (to, code) => { mailed.push([to, code]); return mailOk; },
+    listAccounts: async () => [], loadUser: async () => null, loadInsights: async () => ({ events: {} }), loadApple: async () => null, health: async () => ({}),
+    now: () => clock,
+  });
+  const call = async (action, body, cookie = '') => {
+    const res = { status: 0, headers: {}, body: '', writeHead(status, headers) { this.status = status; this.headers = headers; }, end(data) { this.body = data; } };
+    const req = { method: body ? 'POST' : 'GET', body, socket: { remoteAddress: '203.0.113.9' }, headers: { origin, 'content-type': 'application/json', cookie } };
+    await center(req, res, new URL(origin + '/api/command-center/' + action));
+    return { status: res.status, json: JSON.parse(res.body || '{}'), cookie: String(res.headers['Set-Cookie'] || '').split(';')[0] };
+  };
+  const signIn = password => call('session', { id: email, password });
+  assert.deepEqual((await call('session')).json, { error: 'sign_in', loginMode: 'password' });
+  assert.equal((await signIn('anything-long-enough')).status, 401);
+  // Unknown e-mail: same answer, no message sent.
+  assert.equal((await call('owner/code', { email: 'intruder@example.test' })).status, 200);
+  assert.equal(mailed.length, 0);
+  assert.equal((await call('owner/code', { email: 'OWNER@example.test' })).status, 200);
+  assert.equal(mailed.length, 1);
+  const [, code] = mailed[0];
+  assert.match(code, /^\d{6}$/);
+  assert.equal(JSON.stringify(state).includes(code), false);
+  assert.equal((await call('owner/password', { email, code, password: 'short' })).json.error, 'weak');
+  assert.equal((await call('owner/password', { email, code: code === '000000' ? '111111' : '000000', password: 'first-owner-password' })).json.error, 'setup_code');
+  assert.equal((await call('owner/password', { email: 'intruder@example.test', code, password: 'first-owner-password' })).status, 401);
+  const created = await call('owner/password', { email, code, password: 'first-owner-password' });
+  assert.equal(created.status, 200);
+  assert.equal(created.json.role, 'super_admin');
+  assert.equal(JSON.stringify(state).includes('first-owner-password'), false);
+  assert.equal((await call('session', null, created.cookie)).status, 200);
+  assert.equal((await call('owner/password', { email, code, password: 'reused-code-password' })).status, 401, 'a code works once');
+  const signed = await signIn('first-owner-password');
+  assert.equal(signed.status, 200);
+  assert.equal((await signIn('wrong-owner-password')).status, 401);
+  // Reset: new password ends earlier sessions and the old password stops working.
+  await call('owner/code', { email });
+  const reset = await call('owner/password', { email, code: mailed[1][1], password: 'second-owner-password' });
+  assert.equal(reset.status, 200);
+  assert.equal((await call('session', null, signed.cookie)).status, 401);
+  assert.equal((await signIn('first-owner-password')).status, 401);
+  assert.equal((await signIn('second-owner-password')).status, 200);
+  // Expiry and attempt limits.
+  await call('owner/code', { email });
+  clock += 16 * 60000;
+  assert.equal((await call('owner/password', { email, code: mailed[2][1], password: 'expired-owner-password' })).status, 401);
+  await call('owner/code', { email });
+  const wrong = mailed[3][1] === '000000' ? '111111' : '000000';
+  for (let i = 0; i < 5; i++) await call('owner/password', { email, code: wrong, password: 'guessing-owner-password' });
+  assert.equal((await call('owner/password', { email, code: mailed[3][1], password: 'guessing-owner-password' })).status, 401);
+  // Mail failure is reported and leaves no pending code.
+  mailOk = false;
+  assert.equal((await call('owner/code', { email })).status, 503);
+  assert.equal(state.ownerSetup, undefined);
+  assert.deepEqual(state.audit.map(row => row.action).filter(a => a === 'password_set').length, 2);
 });
