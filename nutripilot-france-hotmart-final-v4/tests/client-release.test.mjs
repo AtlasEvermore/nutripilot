@@ -135,12 +135,12 @@ test('Every module has local artwork, a resource preview and no price, offer or 
   const ctx = discoveryContext();
   for (const m of ctx.MODULES) {
     const html = ctx.modCard(m, false);
-    assert.match(html, new RegExp(`src="/artwork/${m.id}\\.(?:svg|webp)"`));
+    assert.match(html, new RegExp(`src="/artwork/${m.id}\\.(?:svg|webp)(?:\\?v=\\d+)?"`));
     assert.match(html, new RegExp(`data-go="${m.route}"`));
     assert.doesNotMatch(html, /data-module-buy|data-buy|jours gratuits|\/ mois|Économisez|mod-price/);
     const locked = ctx.moduleLockedScreen(m.id);
     assert.match(locked, /Voir les formules/); assert.doesNotMatch(locked, /mod-price|jours gratuits/);
-    const src = html.match(/src="(\/artwork\/[^"\s]+)"/)[1];
+    const src = html.match(/src="(\/artwork\/[^"\s?]+)/)[1];
     const asset = await fs.readFile(new URL(`..${src}`, import.meta.url));
     if (src.endsWith('.svg')) {
       assert.match(asset.toString(), /viewBox="0 0 480 240"/);
