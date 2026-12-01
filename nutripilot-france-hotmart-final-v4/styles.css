@@ -4467,3 +4467,4 @@ html.cosmos[data-appearance=day] .bars-target em{color:#8a3a22}
 html.cosmos[data-appearance=day] .plans-steps>span{color:#2c4a5c}
 html.cosmos[data-appearance=day] .plans-steps i{color:#2f5a08;border-color:#9fbccb}
 html.cosmos[data-appearance=day] .pl-txt b{filter:brightness(.8) saturate(1.1)}
+html.cosmos[data-appearance=day] :is(.app-head,.quantum-workspace .app-head){background:#cbd6e2!important}
