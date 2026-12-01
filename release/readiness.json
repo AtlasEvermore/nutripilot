@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "d208c7a1c087fdd5094afe9e668b8a3b66b22ec5",
+  "applicationTree": "3a2f99a0a0a0bac912e4261488ca41310bf59d8c",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T14:39:31Z",
+        "verifiedAt": "2026-12-01T17:00:52Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore d208c7a1c087fdd5094afe9e668b8a3b66b22ec5 (modo dia, somente interface): npm run check, npm test e 76 testes de navegador do app aprovados; contraste medido em 28 telas; modo noite idêntico."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 3a2f99a0a0a0bac912e4261488ca41310bf59d8c (avaliação completa de Treino e Nutrição, somente interface): npm run check, npm test e testes de navegador do app aprovados, incluindo o novo fluxo de avaliação."
         ]
       },
       "expiry_alert": {
@@ -201,5 +201,5 @@
   "deferredChannels": [
     "android"
   ],
-  "productionCommit": "e4a3dee55c9f235eea246ea0b33f00a65089b0f7"
+  "productionCommit": "eb625ebe2295fc51270a965cb8230b21a4329bed"
 }
