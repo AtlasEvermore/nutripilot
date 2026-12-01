@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "22ffc3d7a176408732501b892a2de30707e5450e",
+  "applicationTree": "6f3c09f6a3e41144c485d22724a9254546aec262",
   "channels": [
     "ios"
   ],
@@ -33,10 +33,10 @@
       },
       "new_credentials_stored": {
         "status": "verified",
-        "verifiedAt": "2026-11-24T16:06:00Z",
+        "verifiedAt": "2026-12-01T18:14:21Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: variable names unchanged (values not read); OpenAI billing active and Resend delivery confirm they are in use"
+          "release/PREPARE_EVIDENCE_2026-12-01.md: Production health run 46712355021 reported access secret, e-mail and AI configured and AI provider not failing; owner access code e-mail delivered by Resend at 13:32Z; values not read"
         ]
       },
       "ai_billing_limits": {
@@ -57,10 +57,10 @@
       },
       "legal_configuration": {
         "status": "verified",
-        "verifiedAt": "2026-11-24T16:05:44Z",
+        "verifiedAt": "2026-12-01T18:14:21Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: production /terms, /privacy, /delete-account HTTP 200 with NutriPilot content; legal.mjs unchanged"
+          "release/PREPARE_EVIDENCE_2026-12-01.md: Production health run 46712355021 returned /terms and /privacy HTTP 200 with content in production; legal.mjs and the /delete-account route unchanged since the 2026-11-24 check"
         ]
       },
       "rollback_migration": {
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T17:31:45Z",
+        "verifiedAt": "2026-12-01T20:28:41Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 22ffc3d7a176408732501b892a2de30707e5450e (avaliação personalizada / anamnese, somente interface): npm run check, npm test e testes de navegador do app aprovados."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 6f3c09f6a3e41144c485d22724a9254546aec262 (Meus apps: relógio de 24 h no lugar da órbita, somente interface, aprovado pelo proprietário): npm run check, npm test (103) e 82 testes de navegador Chromium aprovados."
         ]
       },
       "expiry_alert": {
@@ -97,10 +97,10 @@
       },
       "ios_artifact": {
         "status": "verified",
-        "verifiedAt": "2026-11-30T22:46:43Z",
-        "verifiedBy": "GitHub Actions iOS signing and development-agent",
+        "verifiedAt": "2026-12-01T22:53:02Z",
+        "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-30.md: GitHub Actions job 142205535043 verified and published the signed iOS 18.3.0 build 801 payload, archive 15429679707; signed native tree matches the candidate. Archive digest from GitHub, no independent download."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: iOS signed artifact run 46519904879 succeeded on 0a9d7ed, whose native tree f457b1cc equals the candidate native tree; native unchanged since; build not re-downloaded"
         ]
       },
       "android_configuration": {
@@ -201,5 +201,5 @@
   "deferredChannels": [
     "android"
   ],
-  "productionCommit": "eb625ebe2295fc51270a965cb8230b21a4329bed"
+  "productionCommit": "e4a3dee55c9f235eea246ea0b33f00a65089b0f7"
 }
