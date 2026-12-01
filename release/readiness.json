@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "3d3e507a5c41065a42ec9144568005ecb61e56b1",
+  "applicationTree": "8dbdfdca5b741d369898f1671fcd011c456eb806",
   "channels": [
     "ios"
   ],
@@ -73,11 +73,9 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-11-30T17:00:40Z",
+        "verifiedAt": "2026-12-01T13:32:26Z",
         "verifiedBy": "development-agent",
-        "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-30.md: manual Railway GitHub workflow reviewed; it requires the current tip of main, both successful checks and the prepare gate before deploying. Automatic branch deploy disconnected; Railway Wait for CI activation not claimed"
-        ]
+        "evidence": "Árvore 8dbdfdca5b741d369898f1671fcd011c456eb806: npm run check, npm test (103 aprovados) e testes do painel no Chromium desktop/mobile aprovados, incluindo criação e redefinição de senha por código de e-mail."
       },
       "expiry_alert": {
         "status": "verified",
