@@ -330,6 +330,7 @@ function rankRecipes(type, target, used = new Set(), cuisines = planCuisines(), 
     * (quick && r.prepMin > 18 ? 0.35 : 1)
     * (Array.isArray(p.loves) && r.ingredients.some(([n]) => p.loves.includes(n)) ? 1.45 : 1)
     * (p.budget === 'economy' && r.ingredients.some(([n]) => EXPENSIVE_ING.includes(n)) ? 0.55 : 1)
+    * (p.cookSkill === 'beginner' && (r.prepMin || 20) > 25 ? 0.5 : 1)
     * (1 - Math.min(0.5, Math.abs(r.kcal - target) / Math.max(target, 1) / 2))
     * (0.55 + Math.random() * 0.9);
   return pool.map((r) => [r, score(r)]).sort((a, b) => b[1] - a[1]).map(([r]) => r);
@@ -655,7 +656,7 @@ function planShopping() {
         item.name = ({ Tomate: 'Tomates', 'Œuf': 'Œufs' })[item.name] || item.name;
         const key = foldText(item.name.trim());
         const previous = map.get(key) || { key, name: item.name, grams: 0, category: ingredientAisle(item.name) || shoppingCategory(item.name) };
-        previous.grams += Number(item.grams || 0);
+        previous.grams += Number(item.grams || 0) * Math.max(1, Math.min(8, Number(state.profile?.household) || 1));
         map.set(key, previous);
       }
     }
@@ -4188,6 +4189,14 @@ function personalTip(p) {
   if (p.hungerTime === 'morning' && h < 11) return ['Un petit-déjeuner qui tient', 'Vous avez faim le matin : misez sur 20 à 30 g de protéines (œufs, skyr, fromage blanc) pour tenir jusqu’au déjeuner.'];
   if (p.track === 'menopause' && p.menoFocus === 'hot' && h >= 16) return ['Bouffées de chaleur', 'Le soir, limitez alcool, plats très épicés et boissons chaudes : notez-les dans vos facteurs pour voir l’effet chez vous.'];
   if (p.track === 'menopause' && p.menoFocus === 'sleep' && h >= 18) return ['Pour mieux dormir', 'Dernière caféine avant 14 h, dîner léger et chambre fraîche : votre module Sommeil propose une relaxation guidée.'];
+  if (p.cravings === 'sweet' && h >= 15) return ['Envie de sucré ?', 'Un fruit avec un yaourt nature ou deux carrés de chocolat noir : l’envie passe sans faire dérailler la journée.'];
+  if (p.cravings === 'salty' && h >= 16) return ['Envie de salé ?', 'Bâtonnets de légumes avec houmous ou une poignée d’oléagineux : croquant et rassasiant.'];
+  if (p.cravings === 'soda') return ['Envie de soda ?', 'Eau pétillante avec citron et glaçons : la même fraîcheur, sans le sucre.'];
+  if (['2-3', 'daily'].includes(p.alcohol) && h >= 17) return ['Ce soir, un verre ?', 'Un verre de vin ou une bière, c’est environ 100 à 150 kcal. Alternez avec de l’eau et gardez-le dans votre repère du jour.'];
+  if (p.fiberFocus === 'more') return ['Transit lent', 'Visez des légumes à chaque repas, des fruits entiers et au moins 2 litres d’eau : les fibres agissent avec l’eau.'];
+  if (p.fiberFocus === 'gentle') return ['Moins de ballonnements', 'Mangez lentement, évitez les boissons gazeuses aux repas et augmentez les légumineuses progressivement.'];
+  if (p.eatFocus === 'energy' && h < 12) return ['Plus d’énergie', 'Un petit-déjeuner avec protéines et féculents complets évite le coup de fatigue de la fin de matinée.'];
+  if (p.eatFocus === 'digestion') return ['Une digestion plus légère', 'Des repas réguliers, mastiqués lentement, et un dîner pas trop tardif aident la digestion.'];
   if (p.eatFocus === 'veg') return ['Objectif légumes', 'Ajoutez une portion de légumes au prochain repas : la moitié de l’assiette, c’est le bon repère.'];
   if (p.eatFocus === 'sugar' && h >= 15) return ['Moins de sucre', 'Une envie de sucré ? Essayez un fruit avec un yaourt nature, ou la respiration SOS d’une minute.'];
   if (p.schedule === 'shift') return ['Horaires décalés', 'Gardez vos repas à heures régulières par rapport à votre réveil, pas à l’horloge : c’est ce qui compte.'];
@@ -7456,6 +7465,7 @@ function menopauseScreen() {
   return `<div class="mobile-app meno">
     ${appHeader('Ménopause 40+')}
     <div class="screen">
+      ${assessAvailable('menopause') ? assessCard('menopause') : ''}
       <section class="meno-hero">
         <div><small>${esc(L(menoStage()))}</small><h2>${L('Votre espace Ménopause')}</h2><p>${L('Semaine {n} sur 8 · Actions faites : {d}', { n: week + 1, d: done })}</p></div>
         <span class="meno-badge">${icon('flower')}</span>
@@ -8050,7 +8060,7 @@ function profileScreen() {
       ${profileHero()}
       <button class="pf-goal" data-open-goal>${icon('scale')}<span><small>${L('Objectif de poids')}</small><b>${goalSet() ? `${fmt(lastWeight(), 1)} → ${fmt(state.profile.target, 1)} kg` : L('Définir mon objectif')}</b></span>${icon('chevron')}</button>
       <div class="section-label pf-answers"><h3>${L('Mon anamnèse')}</h3></div>
-      <div class="pf-anamnesis">${['training', 'nutrition'].map((mod) => { const done = state.anamnesis?.[mod]; return `<button class="pf-goal" ${done ? `data-assess-review="${mod}"` : `data-assess="${mod}"`}>${icon(mod === 'training' ? 'dumbbell' : 'fork')}<span><small>${L(mod === 'training' ? 'Entraînement' : 'Nutrition')}</small><b>${done ? L('Mise à jour le {d}.', { d: esc(anamnesisDate(done.at)) }) : L('Créez votre évaluation personnalisée')}</b></span>${icon('chevron')}</button>`; }).join('')}</div>
+      <div class="pf-anamnesis">${Object.keys(ASSESS).filter(assessAvailable).map((mod) => { const done = state.anamnesis?.[mod]; return `<button class="pf-goal" ${done ? `data-assess-review="${mod}"` : `data-assess="${mod}"`}>${icon({ training: 'dumbbell', nutrition: 'fork', sleep: 'moon', menopause: 'flower', supplements: 'pill', nutrients: 'leaf' }[mod])}<span><small>${L(ASSESS_NAME[mod])}</small><b>${done ? L('Mise à jour le {d}.', { d: esc(anamnesisDate(done.at)) }) : L('Créez votre évaluation personnalisée')}</b></span>${icon('chevron')}</button>`; }).join('')}</div>
       <div class="section-label pf-answers"><h3>${L('Mes réponses')}</h3></div>
       <p class="fine pf-note">${L('Modifiez n’importe quelle réponse : votre plan, vos recettes et vos séances sont recalculés dès que vous enregistrez.')}</p>
       ${section('Vous', `<div class="pf-grid">
@@ -8238,6 +8248,8 @@ function nutrientsScreen() {
   return `<div class="mobile-app">
     ${appHeader('Vitamines & nutriments')}
     <div class="screen">
+      ${assessCard('nutrients')}
+      ${state.nutrientWatch?.length ? `<div class="nut-watch"><small>${L('À surveiller pour vous')}</small><div>${state.nutrientWatch.map((k) => `<button class="pf-chip" data-nutrient="${esc(k)}"><b>${esc(nutrientName(k))}</b></button>`).join('')}</div></div>` : ''}
       <div class="tab-scroll mod-tabs">${tabs.map(([k, label]) => `<button class="${nutrientTab === k ? 'active' : ''}" data-nutrient-tab="${k}">${L(label)}</button>`).join('')}</div>
       ${body}
     </div>
@@ -8365,6 +8377,8 @@ function supplementsScreen() {
   return `<div class="mobile-app">
     ${appHeader('Compléments')}
     <div class="screen">
+      ${suppDraft ? '' : assessCard('supplements')}
+      ${!suppDraft && state.suppProfile?.caution ? `<div class="assess-caution">${icon('heart')}<span><b>${L('Prudence santé')}</b><small>${L(state.suppProfile.pregnant ? 'Grossesse ou allaitement : demandez l’avis de votre médecin ou pharmacien avant tout complément.' : 'Vous avez signalé un médicament, une condition de santé ou une réaction : vérifiez chaque complément avec votre médecin ou pharmacien.')}</small></span></div>` : ''}
       ${suppDraft ? '' : `<div class="tab-scroll mod-tabs">${tabs.map(([k, label]) => `<button class="${suppTab === k ? 'active' : ''}" data-supp-tab="${k}">${L(label)}</button>`).join('')}</div>`}
       ${body}
     </div>
@@ -8701,6 +8715,7 @@ function sleepScreen() {
   return `<div class="mobile-app">
     ${appHeader('Sommeil & stress')}
     <div class="screen">
+      ${assessCard('sleep')}
       <div class="tab-scroll mod-tabs">${tabs.map(([k, label]) => `<button class="${sleepTab === k ? 'active' : ''}" data-sleep-tab="${k}">${L(label)}</button>`).join('')}</div>
       ${SleepAudio.current && sleepTab !== 'sounds' ? `<button class="now-playing" data-sleep-tab="sounds"><span class="eq"><i></i><i></i><i></i></span>${L((SOUNDS.find((x) => x[0] === SleepAudio.current) || [])[1] || '')}<em>${L('Arrêter')}</em></button>` : ''}
       ${body}
@@ -9391,12 +9406,15 @@ const LIMIT_EXCLUDE = {
   knee: ['lunge', 'split-squat', 'reverse-lunge', 'step-up', 'leg-ext', 'jump-squat', 'jumping', 'burpees', 'stairs', 'sumo-squat', 'front-squat', 'hack-squat', 'smith-squat', 'mountain'],
   shoulder: ['ohp', 'barbell-ohp', 'arnold', 'upright-row', 'dips', 'bench-dips', 'pike-pushup', 'machine-shoulder', 'skullcrusher', 'pullover', 'hanging-raise', 'lateral', 'front-raise'],
   back: ['deadlift', 'sumo-deadlift', 'rdl', 'good-morning', 'single-rdl', 'row', 't-bar-row', 'superman', 'back-ext', 'ab-wheel', 'russian-twist', 'squat', 'front-squat'],
+  wrist: ['pushup', 'incline-pushup', 'pike-pushup', 'dips', 'bench-dips', 'burpees', 'front-squat', 'barbell-curl', 'skullcrusher', 'mountain'],
+  hip: ['sumo-squat', 'sumo-deadlift', 'lunge', 'split-squat', 'reverse-lunge', 'adduction', 'abduction', 'hip-opener'],
+  ankle: ['jump-squat', 'jumping', 'burpees', 'treadmill', 'stairs', 'calf', 'seated-calf', 'lunge', 'step-up'],
 };
 const AVOID_EXCLUDE = {
   jumps: ['jump-squat', 'jumping', 'burpees', 'mountain'], run: ['treadmill', 'jumping', 'stairs'],
   squat: ['squat', 'front-squat', 'hack-squat', 'smith-squat', 'sumo-squat'], lunge: ['lunge', 'split-squat', 'reverse-lunge', 'step-up'],
   pushup: ['pushup', 'incline-pushup', 'pike-pushup'], overhead: ['ohp', 'barbell-ohp', 'arnold', 'machine-shoulder', 'pike-pushup'],
-  deadlift: ['deadlift', 'sumo-deadlift', 'rdl', 'good-morning', 'single-rdl'], burpees: ['burpees'],
+  deadlift: ['deadlift', 'sumo-deadlift', 'rdl', 'good-morning', 'single-rdl'], burpees: ['burpees'], pullup: ['pullup', 'chin-up'],
 };
 const EQUIP_ALLOW = { gym: null, dumbbells: ['db', 'bw', 'band', 'cardio'], bodyweight: ['bw', 'cardio'], outdoor: ['bw', 'cardio'] };
 const ALLERGY_KEY = { gluten: 'gluten', lactose: 'lactose', peanut: 'arachide', nuts: 'noix', egg: 'œuf', fish: 'poisson', seafood: 'crustacés', soy: 'soja', sesame: 'sésame' };
@@ -9411,41 +9429,200 @@ const fromTrainEquip = (p) => ({ gym: 'gym', outdoor: 'outdoor', home: p.trainEq
 const fromTrainLevel = (p) => ({ beginner: 'lt6', intermediate: '6to24', advanced: 'gt24' })[p.trainLevel];
 const ASSESS = {
   training: {
-    mod: 'training', route: 'training', title: 'Évaluation personnalisée · Entraînement',
+    mod: 'training', route: 'training', title: 'Votre anamnèse d’entraînement',
     steps: [
+      { id: 'intro', kind: 'intro', title: 'Votre anamnèse d’entraînement' },
+      { id: 'goal', kind: 'one', pre: fromTrainGoal, group: 'Objectif et motivation', title: 'Quel est votre objectif principal ?', opts: [['fat', 'Perdre du poids'], ['muscle', 'Prendre de la masse musculaire'], ['strength', 'Gagner en force'], ['fitness', 'Améliorer ma condition physique'], ['health', 'Santé et mobilité']] },
+      { id: 'bother', kind: 'multi', group: 'Objectif et motivation', title: 'Qu’est-ce qui vous gêne le plus aujourd’hui dans votre corps ?', opts: [['belly', 'Le ventre'], ['flab', 'Le relâchement'], ['weak', 'Le manque de force'], ['tired', 'La fatigue'], ['pain', 'Les douleurs'], ['esteem', 'Mon estime de moi'], ['none', 'Rien en particulier']] },
+      { id: 'quit', kind: 'multi', group: 'Objectif et motivation', title: 'Qu’est-ce qui vous a déjà fait arrêter de vous entraîner ?', opts: [['time', 'Le manque de temps'], ['results', 'Je ne voyais pas de résultats'], ['boring', 'Un entraînement ennuyeux'], ['pain', 'Des douleurs'], ['guidance', 'Le manque d’accompagnement'], ['none', 'Je n’ai jamais arrêté']] },
+      { id: 'horizon', kind: 'one', group: 'Objectif et motivation', title: 'En combien de temps voulez-vous voir les premiers résultats ?', opts: [['1m', '1 mois'], ['3m', '3 mois'], ['6m', '6 mois'], ['none', 'Sans pression']] },
+      { id: 'exp', kind: 'one', pre: fromTrainLevel, group: 'Expérience', title: 'Depuis combien de temps faites-vous de la musculation sans interruption ?', opts: [['never', 'Jamais'], ['lt6', 'Moins de 6 mois'], ['6to24', 'De 6 mois à 2 ans'], ['gt24', 'Plus de 2 ans']] },
+      { id: 'sports', kind: 'multi', group: 'Expérience', title: 'Pratiquez-vous une autre activité physique ?', opts: [['none', 'Non'], ['run', 'Course ou marche'], ['bike', 'Cyclisme'], ['swim', 'Natation'], ['team', 'Sports collectifs'], ['fight', 'Sports de combat']] },
+      { id: 'fitness', kind: 'one', group: 'Expérience', title: 'Comment évaluez-vous votre condition physique aujourd’hui ?', opts: [['low', 'Faible'], ['mid', 'Moyenne'], ['good', 'Bonne'], ['great', 'Très bonne']] },
+      { id: 'days', kind: 'one', from: (p) => (p.trainDays ? String(p.trainDays) : undefined), group: 'Routine et lieu', title: 'Combien de jours par semaine pouvez-vous vous entraîner ?', opts: [['2', '2 jours'], ['3', '3 jours'], ['4', '4 jours'], ['5', '5 jours'], ['6', '6 jours']] },
+      { id: 'time', kind: 'one', from: (p) => (p.sessionLength ? String(p.sessionLength) : undefined), group: 'Routine et lieu', title: 'Combien de temps par séance ?', opts: [['30', '30 min'], ['45', '45 min'], ['60', '60 min'], ['75', 'Plus de 60 min']] },
+      { id: 'trainTime', kind: 'one', group: 'Routine et lieu', title: 'À quelle heure vous entraînez-vous ?', opts: [['07:00', 'Le matin'], ['12:30', 'À l’heure du déjeuner'], ['17:00', 'L’après-midi'], ['19:30', 'Le soir']] },
+      { id: 'equip', kind: 'one', from: fromTrainEquip, group: 'Routine et lieu', title: 'Où allez-vous vous entraîner ?', opts: [['gym', 'Salle de sport complète'], ['dumbbells', 'À la maison avec des haltères'], ['bodyweight', 'À la maison sans matériel'], ['outdoor', 'En plein air']] },
       ...PARQ.map((q, i) => ({ id: `parq${i}`, kind: 'one', group: 'Santé · PAR-Q+', title: q, opts: yesNo })),
-      { id: 'goal', kind: 'one', from: fromTrainGoal, title: 'Quel est votre objectif à l’entraînement ?', opts: [['fat', 'Perdre du gras'], ['muscle', 'Prendre du muscle'], ['strength', 'Devenir plus fort(e)'], ['fitness', 'Remise en forme'], ['gentle', 'Reprendre en douceur']] },
-      { id: 'exp', kind: 'one', from: fromTrainLevel, title: 'Depuis combien de temps faites-vous de la musculation ?', opts: [['never', 'Jamais'], ['lt6', 'Moins de 6 mois'], ['6to24', 'De 6 mois à 2 ans'], ['gt24', 'Plus de 2 ans']] },
-      { id: 'equip', kind: 'one', from: fromTrainEquip, title: 'Avec quel matériel vous entraînez-vous ?', opts: [['gym', 'Salle de sport complète', 'Barres, machines, poulies'], ['dumbbells', 'Haltères à la maison', 'Haltères et poids du corps'], ['bodyweight', 'Sans matériel', 'Uniquement le poids du corps'], ['outdoor', 'Dehors', 'Parc, marche, poids du corps']] },
-      { id: 'days', kind: 'one', from: (p) => (p.trainDays ? String(p.trainDays) : undefined), title: 'Combien de jours par semaine pouvez-vous vous entraîner ?', opts: [['2', '2 jours'], ['3', '3 jours'], ['4', '4 jours'], ['5', '5 jours'], ['6', '6 jours']] },
-      { id: 'time', kind: 'one', from: (p) => (p.sessionLength ? String(p.sessionLength) : undefined), title: 'Combien de temps par séance ?', opts: [['20', '15–20 min'], ['30', '30 min'], ['45', '45 min'], ['60', '60 min +']] },
-      { id: 'split', kind: 'one', title: 'Quelle organisation préférez-vous ?', opts: [['full', 'Corps entier', 'Tout le corps à chaque séance'], ['ul', 'Haut / bas du corps', 'Alterner haut et bas'], ['ppl', 'Poussée / tirage / jambes', 'Trois séances qui se répètent'], ['auto', 'Laisser NutriPilot choisir', 'Selon votre objectif et vos jours']] },
-      { id: 'limits', kind: 'multi', title: 'Avez-vous une douleur ou une limitation ?', sub: 'Les exercices qui sollicitent cette zone seront remplacés.', opts: [['shoulder', 'Épaule'], ['knee', 'Genou'], ['back', 'Bas du dos'], ['none', 'Aucune']] },
-      { id: 'avoid', kind: 'multi', title: 'Des exercices que vous ne voulez pas faire ?', opts: [['jumps', 'Sauts'], ['burpees', 'Burpees'], ['run', 'Course'], ['squat', 'Squat à la barre'], ['lunge', 'Fentes'], ['pushup', 'Pompes'], ['overhead', 'Développé au-dessus de la tête'], ['deadlift', 'Soulevé de terre'], ['none', 'Aucun']] },
-      { id: 'bench', kind: 'lift', title: 'Développé couché : votre dernière série', sub: 'Charge utilisée et nombre de répétitions. Passez si vous ne le faites pas.', when: (a) => a.equip === 'gym' && a.exp !== 'never' && !parqCaution(a) },
-      { id: 'squat', kind: 'lift', title: 'Squat : votre dernière série', sub: 'Charge utilisée et nombre de répétitions. Passez si vous ne le faites pas.', when: (a) => a.equip === 'gym' && a.exp !== 'never' && !parqCaution(a) },
-      { id: 'row', kind: 'lift', title: 'Rowing : votre dernière série', sub: 'Charge utilisée et nombre de répétitions. Passez si vous ne le faites pas.', when: (a) => a.equip === 'gym' && a.exp !== 'never' && !parqCaution(a) },
-      { id: 'rir', kind: 'one', title: 'À la fin de ces séries, combien de répétitions auriez-vous encore pu faire ?', when: (a) => ['bench', 'squat', 'row'].some((k) => a[k]?.kg), opts: [['0', 'Aucune', 'J’étais au maximum'], ['1-2', '1 ou 2'], ['3+', '3 ou plus', 'C’était facile']] },
+      { id: 'limits', kind: 'multi', group: 'Blessures et limitations', title: 'Ressentez-vous une douleur ou une limitation dans une région ?', sub: 'Les exercices qui sollicitent cette région seront remplacés.', opts: [['shoulder', 'Épaule'], ['wrist', 'Poignet ou coude'], ['back', 'Bas du dos'], ['hip', 'Hanche'], ['knee', 'Genou'], ['ankle', 'Cheville'], ['none', 'Aucune']] },
+      { id: 'surgery', kind: 'one', group: 'Blessures et limitations', title: 'Avez-vous été opéré(e) (orthopédie) au cours des 2 dernières années ?', opts: [['none', 'Non'], ['shoulder', 'Oui, à l’épaule'], ['back', 'Oui, au dos'], ['hip', 'Oui, à la hanche'], ['knee', 'Oui, au genou'], ['ankle', 'Oui, à la cheville'], ['other', 'Oui, ailleurs']] },
+      { id: 'avoid', kind: 'multi', group: 'Préférences', title: 'Un exercice que vous n’aimez pas ou ne pouvez pas faire ?', opts: [['squat', 'Squat'], ['lunge', 'Fentes'], ['pushup', 'Pompes'], ['pullup', 'Tractions'], ['deadlift', 'Soulevé de terre'], ['jumps', 'Sauts'], ['run', 'Course'], ['none', 'Aucun']] },
+      { id: 'style', kind: 'one', group: 'Préférences', title: 'Quel type d’entraînement préférez-vous ?', opts: [['strength', 'Musculation'], ['functional', 'Fonctionnel'], ['cardio', 'Cardio'], ['mixed', 'Un peu de tout']] },
+      { id: 'bench', kind: 'lift', group: 'Force actuelle', title: 'Développé couché : votre dernière série', sub: 'Charge utilisée et nombre de répétitions. Passez si vous ne le faites pas.', when: liftWhen },
+      { id: 'squat', kind: 'lift', group: 'Force actuelle', title: 'Squat : votre dernière série', sub: 'Charge utilisée et nombre de répétitions. Passez si vous ne le faites pas.', when: liftWhen },
+      { id: 'row', kind: 'lift', group: 'Force actuelle', title: 'Rowing : votre dernière série', sub: 'Charge utilisée et nombre de répétitions. Passez si vous ne le faites pas.', when: liftWhen },
+      { id: 'rir', kind: 'one', group: 'Force actuelle', title: 'À la fin de ces séries, combien de répétitions auriez-vous encore pu faire ?', when: (a) => ['bench', 'squat', 'row'].some((k) => a[k]?.kg), opts: [['0', 'Aucune, j’étais à la limite'], ['1-2', '1 ou 2'], ['3+', '3 ou plus']] },
     ],
     apply: applyTrainingAssessment,
   },
   nutrition: {
-    mod: 'nutrition', route: 'program', title: 'Évaluation personnalisée · Nutrition',
+    mod: 'nutrition', route: 'program', title: 'Votre anamnèse nutritionnelle',
     steps: [
-      { id: 'allergies', kind: 'multi', from: (p) => (p.allergies ? 'main' : undefined), title: 'Avez-vous une allergie ou une intolérance ?', sub: 'Ces aliments disparaîtront de toutes vos recettes.', opts: [['gluten', 'Gluten'], ['lactose', 'Lactose'], ['peanut', 'Arachides'], ['nuts', 'Fruits à coque'], ['egg', 'Œufs'], ['fish', 'Poisson'], ['seafood', 'Fruits de mer'], ['soy', 'Soja'], ['sesame', 'Sésame'], ['none', 'Aucune']] },
-      { id: 'dislikes', kind: 'multi', title: 'Ce que vous n’aimez pas', sub: 'Les recettes avec ces aliments ne seront plus proposées.', opts: [['mushrooms', 'Champignons'], ['eggplant', 'Aubergine'], ['tofu', 'Tofu'], ['olives', 'Olives'], ['fish', 'Poisson'], ['beans', 'Légumineuses'], ['spinach', 'Épinards et chou'], ['avocado', 'Avocat'], ['pork', 'Porc'], ['spicy', 'Plats épicés'], ['none', 'J’aime tout']] },
-      { id: 'loves', kind: 'multi', title: 'Ce que vous aimez le plus', sub: 'Ces aliments apparaîtront plus souvent dans votre plan.', opts: [['chicken', 'Poulet'], ['beef', 'Bœuf'], ['fish', 'Poisson'], ['eggs', 'Œufs'], ['pasta', 'Pâtes'], ['rice', 'Riz'], ['legumes', 'Légumineuses'], ['cheese', 'Fromage'], ['veggie', 'Tofu et protéines végétales']] },
-      { id: 'budget', kind: 'one', from: (p) => p.budget, title: 'Quel budget pour vos courses ?', opts: [['economy', 'Économique', 'Moins de produits chers'], ['standard', 'Standard', 'Équilibre prix et variété'], ['flexible', 'Flexible', 'Plus de liberté']] },
-      { id: 'cooking', kind: 'one', from: (p) => p.cooking, title: 'Combien de temps pour cuisiner ?', opts: [['<15 min', 'Moins de 15 min'], ['15-30 min', '15 à 30 min'], ['30-45 min', '30 à 45 min']] },
-      { id: 'breakfast', kind: 'one', title: 'À quelle heure prenez-vous votre premier repas ?', opts: [['06:30', 'Avant 7 h'], ['08:00', 'Entre 7 h et 9 h'], ['10:00', 'Entre 9 h et 11 h'], ['12:30', 'Je saute le petit-déjeuner']] },
-      { id: 'dinner', kind: 'one', title: 'À quelle heure dînez-vous ?', opts: [['18:30', 'Avant 19 h'], ['19:30', 'Entre 19 h et 20 h'], ['20:30', 'Entre 20 h et 21 h'], ['21:30', 'Après 21 h']] },
-      { id: 'trainTime', kind: 'one', title: 'À quelle heure vous entraînez-vous ?', when: () => mainAnswers().trainPlace !== 'none', opts: [['07:00', 'Le matin'], ['12:30', 'À l’heure du déjeuner'], ['17:00', 'L’après-midi'], ['19:30', 'Le soir'], ['none', 'Je ne m’entraîne pas']] },
-      { id: 'water', kind: 'one', title: 'Combien d’eau buvez-vous par jour ?', opts: [['low', 'Moins de 1 litre'], ['mid', '1 à 2 litres'], ['high', 'Plus de 2 litres']] },
-      { id: 'eatOut', kind: 'one', title: 'Combien de repas mangez-vous hors de chez vous par semaine ?', opts: [['0', 'Aucun'], ['2', '1 ou 2'], ['3', '3 ou 4'], ['5', '5 ou plus']] },
+      { id: 'intro', kind: 'intro', title: 'Votre anamnèse nutritionnelle' },
+      { id: 'goal', kind: 'one', pre: (p) => ({ lose: 'lose', gain: 'gain', maintain: 'maintain' })[p.goal], group: 'Objectif et difficultés', title: 'Quel est votre objectif principal ?', opts: [['lose', 'Perdre du poids'], ['gain', 'Prendre de la masse musculaire'], ['maintain', 'Garder mon poids en meilleure santé'], ['energy', 'Avoir plus d’énergie'], ['digestion', 'Améliorer ma digestion']] },
+      { id: 'struggle', kind: 'multi', group: 'Objectif et difficultés', title: 'Qu’est-ce qui complique le plus votre alimentation aujourd’hui ?', opts: [['sweets', 'Le sucré'], ['night', 'Grignoter le soir'], ['time', 'Le manque de temps'], ['out', 'Manger dehors'], ['hunger', 'La faim toute la journée'], ['unsure', 'Ne pas savoir quoi manger']] },
+      { id: 'diets', kind: 'one', group: 'Objectif et difficultés', title: 'Avez-vous déjà suivi un régime ? Comment cela s’est-il passé ?', opts: [['never', 'Jamais'], ['kept', 'Ça a marché et j’ai gardé le résultat'], ['regained', 'Ça a marché mais j’ai repris'], ['quit', 'Je n’ai pas réussi à le suivre']] },
+      { id: 'conditions', kind: 'multi', group: 'Santé', title: 'Avez-vous une condition diagnostiquée ?', opts: [['diabetes', 'Diabète'], ['bp', 'Hypertension'], ['chol', 'Cholestérol élevé'], ['thyroid', 'Thyroïde'], ['gastric', 'Gastrite ou reflux'], ['pcos', 'SOPK'], ['none', 'Aucune']] },
+      { id: 'bowel', kind: 'one', group: 'Santé', title: 'Comment fonctionne votre transit ?', opts: [['normal', 'Normal'], ['slow', 'Lent'], ['loose', 'Rapide, selles molles'], ['varies', 'Très variable']] },
+      { id: 'bloating', kind: 'one', group: 'Santé', title: 'Vous sentez-vous ballonné(e) après les repas ?', opts: [['never', 'Jamais'], ['sometimes', 'Parfois'], ['often', 'Souvent']] },
+      { id: 'sleepHours', kind: 'one', group: 'Santé', title: 'Combien d’heures dormez-vous par nuit ?', opts: [['lt6', 'Moins de 6 h'], ['6to7', '6 à 7 h'], ['7to8', '7 à 8 h'], ['gt8', 'Plus de 8 h']] },
+      { id: 'wake', kind: 'one', group: 'Routine', title: 'À quelle heure vous levez-vous ?', opts: [['05:30', 'Avant 6 h'], ['06:30', 'Entre 6 h et 7 h'], ['07:30', 'Entre 7 h et 8 h'], ['08:30', 'Après 8 h']] },
+      { id: 'bed', kind: 'one', group: 'Routine', title: 'À quelle heure vous couchez-vous ?', opts: [['21:30', 'Avant 22 h'], ['22:30', 'Entre 22 h et 23 h'], ['23:30', 'Entre 23 h et minuit'], ['00:30', 'Après minuit']] },
+      { id: 'breakfast', kind: 'one', group: 'Routine', title: 'À quelle heure prenez-vous votre premier repas ?', opts: [['06:30', 'Avant 7 h'], ['08:00', 'Entre 7 h et 9 h'], ['10:00', 'Entre 9 h et 11 h'], ['skip', 'Je saute le petit-déjeuner']] },
+      { id: 'lunch', kind: 'one', group: 'Routine', title: 'À quelle heure déjeunez-vous ?', opts: [['11:30', 'Avant 12 h'], ['12:30', 'Entre 12 h et 13 h'], ['13:30', 'Entre 13 h et 14 h'], ['14:30', 'Après 14 h']] },
+      { id: 'dinner', kind: 'one', group: 'Routine', title: 'À quelle heure dînez-vous ?', opts: [['18:30', 'Avant 19 h'], ['19:30', 'Entre 19 h et 20 h'], ['20:30', 'Entre 20 h et 21 h'], ['21:30', 'Après 21 h']] },
+      { id: 'eatOut', kind: 'one', group: 'Où et comment vous mangez', title: 'Combien de repas mangez-vous hors de chez vous par semaine ?', opts: [['0', 'Aucun'], ['2', '1 ou 2'], ['3', '3 ou 4'], ['5', '5 ou plus']] },
+      { id: 'cook', kind: 'one', group: 'Où et comment vous mangez', title: 'Qui prépare vos repas ?', opts: [['me', 'Moi-même'], ['other', 'Quelqu’un de la maison'], ['ready', 'J’achète du tout prêt ou des gamelles']] },
+      { id: 'household', kind: 'one', group: 'Où et comment vous mangez', title: 'Pour combien de personnes cuisinez-vous ?', opts: [['1', 'Juste pour moi'], ['2', '2 personnes'], ['3', '3 à 4 personnes'], ['5', '5 personnes ou plus']] },
+      { id: 'dislikes', kind: 'multi', group: 'Préférences', title: 'Les aliments que vous ne mangez pas du tout', sub: 'Les recettes avec ces aliments ne seront plus proposées.', opts: [['fish', 'Poisson'], ['pork', 'Porc'], ['mushrooms', 'Champignons'], ['eggplant', 'Aubergine'], ['tofu', 'Tofu'], ['beans', 'Légumineuses'], ['olives', 'Olives'], ['spinach', 'Épinards et chou'], ['avocado', 'Avocat'], ['spicy', 'Plats épicés'], ['none', 'Aucun']] },
+      { id: 'loves', kind: 'multi', group: 'Préférences', title: 'Les aliments que vous aimez le plus', sub: 'Ces aliments apparaîtront plus souvent dans votre plan.', opts: [['chicken', 'Poulet'], ['beef', 'Bœuf'], ['fish', 'Poisson'], ['eggs', 'Œufs'], ['rice', 'Riz'], ['pasta', 'Pâtes'], ['legumes', 'Légumineuses'], ['cheese', 'Fromage'], ['veggie', 'Tofu et protéines végétales']] },
+      { id: 'cravings', kind: 'one', group: 'Préférences', title: 'Quand l’envie arrive, que recherchez-vous le plus ?', opts: [['sweet', 'Du sucré'], ['salty', 'Du salé'], ['bread', 'Pain et pâtes'], ['soda', 'Des sodas'], ['none', 'Je n’ai pas d’envies particulières']] },
+      { id: 'appliances', kind: 'multi', group: 'Cuisine', title: 'Qu’avez-vous dans votre cuisine ?', opts: [['oven', 'Four'], ['airfryer', 'Airfryer'], ['microwave', 'Micro-ondes'], ['blender', 'Mixeur'], ['stove', 'Seulement des plaques']] },
+      { id: 'skill', kind: 'one', group: 'Cuisine', title: 'Comment vous débrouillez-vous en cuisine ?', opts: [['beginner', 'Débutant(e)'], ['ok', 'Je me débrouille'], ['good', 'Je cuisine bien']] },
+      { id: 'lunchbox', kind: 'one', group: 'Cuisine', title: 'Emportez-vous une gamelle ?', opts: [['no', 'Non'], ['sometimes', 'Parfois'], ['daily', 'Tous les jours']] },
+      { id: 'batch', kind: 'one', group: 'Cuisine', title: 'Vous préférez cuisiner chaque jour ou tout préparer pour la semaine ?', opts: [['daily', 'Cuisiner chaque jour'], ['batch', 'Tout préparer pour la semaine']] },
+      { id: 'water', kind: 'one', group: 'Habitudes', title: 'Combien d’eau buvez-vous par jour ?', opts: [['low', 'Moins de 1 litre'], ['mid', '1 à 2 litres'], ['high', 'Plus de 2 litres']] },
+      { id: 'alcohol', kind: 'one', group: 'Habitudes', title: 'À quelle fréquence buvez-vous de l’alcool ?', opts: [['never', 'Jamais'], ['1', '1 fois par semaine'], ['2-3', '2 à 3 fois par semaine'], ['daily', 'Presque tous les jours']] },
+      { id: 'supplements', kind: 'multi', group: 'Habitudes', title: 'Prenez-vous des compléments ?', opts: [['whey', 'Whey'], ['creatine', 'Créatine'], ['multi', 'Multivitamines'], ['omega3', 'Oméga 3'], ['vitd', 'Vitamine D'], ['none', 'Aucun']] },
+      { id: 'caffeine', kind: 'one', group: 'Habitudes', title: 'Buvez-vous du café ou des boissons énergisantes ? Combien par jour ?', opts: [['0', 'Non'], ['1-2', '1 à 2'], ['3+', '3 ou plus']] },
     ],
     apply: applyNutritionAssessment,
   },
+  sleep: {
+    mod: 'sleep', route: 'sleep', title: 'Votre anamnèse du sommeil',
+    steps: [
+      { id: 'intro', kind: 'intro', title: 'Votre anamnèse du sommeil' },
+      { id: 'bed', kind: 'one', group: 'Vos horaires', title: 'À quelle heure vous couchez-vous ?', opts: [['21:30', 'Avant 22 h'], ['22:30', 'Entre 22 h et 23 h'], ['23:30', 'Entre 23 h et minuit'], ['00:30', 'Après minuit']] },
+      { id: 'wake', kind: 'one', group: 'Vos horaires', title: 'À quelle heure vous levez-vous ?', opts: [['05:30', 'Avant 6 h'], ['06:30', 'Entre 6 h et 7 h'], ['07:30', 'Entre 7 h et 8 h'], ['08:30', 'Après 8 h']] },
+      { id: 'latency', kind: 'one', group: 'Votre nuit', title: 'Combien de temps mettez-vous à vous endormir ?', opts: [['lt15', 'Moins de 15 min'], ['15-30', '15 à 30 min'], ['30-60', '30 min à 1 h'], ['gt60', 'Plus d’1 h']] },
+      { id: 'wakes', kind: 'one', group: 'Votre nuit', title: 'Vous réveillez-vous pendant la nuit ?', opts: [['no', 'Non'], ['1', '1 fois'], ['2-3', '2 à 3 fois'], ['many', 'Souvent']] },
+      { id: 'backToSleep', kind: 'one', group: 'Votre nuit', title: 'Arrivez-vous à vous rendormir ?', when: (a) => a.wakes && a.wakes !== 'no', opts: [['fast', 'Rapidement'], ['slow', 'Je mets du temps'], ['cant', 'Je n’y arrive pas']] },
+      { id: 'morning', kind: 'one', group: 'Votre journée', title: 'Comment vous sentez-vous au réveil ?', opts: [['rested', 'Reposé(e)'], ['normal', 'Normal'], ['tired', 'Fatigué(e)'], ['exhausted', 'Épuisé(e)']] },
+      { id: 'daySleepy', kind: 'one', group: 'Votre journée', title: 'Avez-vous sommeil pendant la journée ?', opts: [['never', 'Jamais'], ['sometimes', 'Parfois'], ['often', 'Souvent']] },
+      { id: 'nap', kind: 'one', group: 'Votre journée', title: 'Faites-vous la sieste ?', opts: [['no', 'Non'], ['lt30', 'Jusqu’à 30 min'], ['gt30', 'Plus de 30 min']] },
+      { id: 'caffeine', kind: 'one', group: 'Vos habitudes', title: 'Jusqu’à quelle heure prenez-vous du café, du thé ou des boissons énergisantes ?', opts: [['none', 'Je n’en prends pas'], ['12', 'Jusqu’à 12 h'], ['16', 'Jusqu’à 16 h'], ['late', 'Après 16 h']] },
+      { id: 'screens', kind: 'one', group: 'Vos habitudes', title: 'Utilisez-vous le téléphone ou la télé au lit ?', opts: [['no', 'Non'], ['sometimes', 'Parfois'], ['daily', 'Tous les jours']] },
+      { id: 'room', kind: 'one', group: 'Vos habitudes', title: 'Votre chambre est-elle sombre, calme et fraîche ?', opts: [['yes', 'Oui'], ['partly', 'Plus ou moins'], ['no', 'Non']] },
+      { id: 'snore', kind: 'one', group: 'Santé', title: 'Vous a-t-on déjà dit que vous ronflez fort ou que vous arrêtez de respirer en dormant ?', opts: [['no', 'Non'], ['yes', 'Oui'], ['unknown', 'Je ne sais pas']] },
+      { id: 'stress', kind: 'one', group: 'Ce qui vous gêne', title: 'Quel est votre niveau de stress en ce moment ?', opts: [['low', 'Faible'], ['mid', 'Moyen'], ['high', 'Élevé']] },
+      { id: 'disturb', kind: 'multi', group: 'Ce qui vous gêne', title: 'Qu’est-ce qui vous empêche le plus de dormir ?', opts: [['thoughts', 'Les pensées qui tournent'], ['anxiety', 'L’anxiété'], ['heat', 'La chaleur'], ['noise', 'Le bruit'], ['kids', 'Les enfants'], ['shifts', 'Les horaires de travail'], ['none', 'Rien en particulier']] },
+      { id: 'weekend', kind: 'one', group: 'Vos horaires', title: 'Vos horaires changent-ils le week-end ?', opts: [['little', 'Peu'], ['lots', 'Beaucoup'], ['shifts', 'Je travaille en horaires décalés']] },
+    ],
+    apply: applySleepAssessment,
+  },
+  menopause: {
+    mod: 'menopause', route: 'menopause', title: 'Votre anamnèse ménopause',
+    steps: [
+      { id: 'intro', kind: 'intro', title: 'Votre anamnèse ménopause' },
+      { id: 'stage', kind: 'one', group: 'Votre phase', title: 'Où en êtes-vous ?', opts: [['regular', 'Règles régulières'], ['irregular', 'Règles irrégulières'], ['lt1y', 'Sans règles depuis moins d’1 an'], ['gt1y', 'Sans règles depuis plus d’1 an'], ['unsure', 'Je ne sais pas']] },
+      ...[['hot', 'Bouffées de chaleur'], ['sweats', 'Sueurs nocturnes'], ['sleep', 'Difficultés à dormir'], ['mood', 'Irritabilité ou sautes d’humeur'], ['anxiety', 'Anxiété'], ['fatigue', 'Fatigue et manque d’énergie'], ['joints', 'Douleurs articulaires et musculaires'], ['weight', 'Prise de poids, surtout au ventre'], ['focus', 'Difficultés de concentration ou de mémoire'], ['dryness', 'Sécheresse ou inconfort intime']].map(([id, t]) => ({ id: `sym_${id}`, kind: 'one', group: 'Vos symptômes', title: t, sub: 'Quelle intensité en ce moment ?', opts: [['0', 'Aucune'], ['1', 'Légère'], ['2', 'Modérée'], ['3', 'Forte']] })),
+      { id: 'hrt', kind: 'one', group: 'Suivi', title: 'Suivez-vous un traitement hormonal ?', opts: [['no', 'Non'], ['yes', 'Oui'], ['past', 'J’en ai suivi un'], ['considering', 'Je me renseigne']] },
+      { id: 'bone', kind: 'one', group: 'Suivi', title: 'Avez-vous déjà fait une ostéodensitométrie ?', opts: [['no', 'Non'], ['normal', 'Oui, résultat normal'], ['altered', 'Oui, résultat altéré']] },
+      { id: 'worst', kind: 'one', group: 'Vos priorités', title: 'Qu’est-ce qui vous gêne le plus aujourd’hui ?', opts: [['hot', 'Les bouffées de chaleur'], ['sleep', 'Le sommeil'], ['mood', 'L’humeur'], ['fatigue', 'La fatigue'], ['joints', 'Les articulations'], ['weight', 'Le poids']] },
+      { id: 'first', kind: 'one', group: 'Vos priorités', title: 'Que voulez-vous améliorer en premier ?', opts: [['sleep', 'Le sommeil'], ['weight', 'Le poids'], ['mood', 'L’humeur'], ['energy', 'L’énergie'], ['hot', 'Les bouffées de chaleur']] },
+    ],
+    apply: applyMenopauseAssessment,
+  },
+  supplements: {
+    mod: 'supplements', route: 'supplements', title: 'Votre anamnèse compléments',
+    steps: [
+      { id: 'intro', kind: 'intro', title: 'Votre anamnèse compléments' },
+      { id: 'current', kind: 'multi', group: 'Aujourd’hui', title: 'Quels compléments prenez-vous aujourd’hui ?', opts: [['whey', 'Whey'], ['creatine', 'Créatine'], ['multi', 'Multivitamines'], ['omega3', 'Oméga 3'], ['vitd', 'Vitamine D'], ['magnesium', 'Magnésium'], ['collagen', 'Collagène'], ['iron', 'Fer'], ['b12', 'Vitamine B12'], ['none', 'Aucun']] },
+      { id: 'goal', kind: 'one', group: 'Aujourd’hui', title: 'Dans quel but ?', opts: [['muscle', 'Masse musculaire'], ['energy', 'Énergie'], ['immunity', 'Immunité'], ['sleep', 'Sommeil'], ['skin', 'Peau et cheveux'], ['health', 'Santé générale']] },
+      { id: 'meds', kind: 'one', group: 'Sécurité', title: 'Prenez-vous un médicament au long cours ?', opts: yesNo },
+      { id: 'condition', kind: 'one', group: 'Sécurité', title: 'Avez-vous une condition de santé diagnostiquée ?', opts: yesNo },
+      { id: 'pregnant', kind: 'one', group: 'Sécurité', title: 'Êtes-vous enceinte ou allaitez-vous ?', when: () => state.profile?.sex === 'female', opts: yesNo },
+      { id: 'reaction', kind: 'one', group: 'Sécurité', title: 'Avez-vous déjà eu une réaction à un complément ?', opts: yesNo },
+      { id: 'advisor', kind: 'one', group: 'Vos habitudes', title: 'Qui vous a conseillé ce que vous prenez ?', opts: [['doctor', 'Un médecin'], ['dietitian', 'Un nutritionniste'], ['trainer', 'Un coach sportif'], ['internet', 'Internet'], ['self', 'Moi-même']] },
+      { id: 'adherence', kind: 'one', group: 'Vos habitudes', title: 'Prenez-vous vos compléments tous les jours ?', opts: [['yes', 'Oui'], ['sometimes', 'Parfois'], ['forget', 'J’oublie souvent']] },
+      { id: 'budget', kind: 'one', group: 'Vos préférences', title: 'Quel budget par mois pour vos compléments ?', opts: [['low', 'Petit budget'], ['mid', 'Budget moyen'], ['high', 'Budget confortable']] },
+      { id: 'format', kind: 'one', group: 'Vos préférences', title: 'Quelle forme préférez-vous ?', opts: [['capsule', 'Gélules'], ['powder', 'Poudre'], ['liquid', 'Liquide'], ['any', 'Peu importe']] },
+    ],
+    apply: applySupplementsAssessment,
+  },
+  nutrients: {
+    mod: 'nutrients', route: 'nutrients', title: 'Votre anamnèse vitamines et minéraux',
+    steps: [
+      { id: 'intro', kind: 'intro', title: 'Votre anamnèse vitamines et minéraux' },
+      ...[['tired', 'Ressentez-vous souvent de la fatigue ?'], ['hair', 'Perdez-vous plus de cheveux que d’habitude ?'], ['nails', 'Vos ongles sont-ils fragiles ou cassants ?'], ['cramps', 'Avez-vous des crampes ?']].map(([id, t]) => ({ id, kind: 'one', group: 'Signes du quotidien', title: t, opts: [['often', 'Souvent'], ['sometimes', 'Parfois'], ['no', 'Non']] })),
+      { id: 'sun', kind: 'one', group: 'Habitudes', title: 'Combien de temps passez-vous au soleil ?', opts: [['little', 'Presque pas'], ['15', 'Jusqu’à 15 min par jour'], ['more', 'Plus de 15 min par jour']] },
+      { id: 'fruitveg', kind: 'one', group: 'Habitudes', title: 'Mangez-vous des fruits et des légumes tous les jours ?', opts: [['yes', 'Oui'], ['sometimes', 'Parfois'], ['rarely', 'Rarement']] },
+      { id: 'redmeat', kind: 'one', group: 'Habitudes', title: 'Mangez-vous de la viande rouge ?', opts: [['no', 'Non'], ['1-2', '1 à 2 fois par semaine'], ['3+', '3 fois ou plus par semaine']] },
+      { id: 'fish', kind: 'one', group: 'Habitudes', title: 'Mangez-vous du poisson ?', opts: [['never', 'Jamais'], ['sometimes', 'Parfois'], ['weekly', 'Chaque semaine']] },
+      { id: 'blood', kind: 'one', group: 'Suivi', title: 'Avez-vous fait une prise de sang au cours des 12 derniers mois ?', opts: yesNo },
+      { id: 'deficiency', kind: 'multi', group: 'Suivi', title: 'Un médecin vous a-t-il déjà parlé d’une carence ?', opts: [['iron', 'Fer'], ['vitD', 'Vitamine D'], ['b12', 'Vitamine B12'], ['other', 'Autre'], ['none', 'Non']] },
+    ],
+    apply: applyNutrientsAssessment,
+  },
 };
+function applySleepAssessment(a) {
+  const changes = [];
+  const disturb = (a.disturb || []).filter((x) => x !== 'none');
+  const focus = disturb.includes('noise') ? 'sounds' : ['gt60', '30-60'].includes(a.latency) || ['2-3', 'many'].includes(a.wakes) ? 'program' : disturb.some((x) => ['thoughts', 'anxiety'].includes(x)) || a.stress === 'high' ? 'relax' : 'routine';
+  state.sleepPrefs = { focus, bed: a.bed, wake: a.wake, at: todayKey() };
+  const focusLabel = { sounds: 'Sons apaisants', program: 'Programme 7 nuits', relax: 'Respirer & se détendre', routine: 'Rituel du soir' }[focus];
+  changes.push({ what: L('Votre espace Sommeil s’ouvre sur : {f}', { f: L(focusLabel) }), why: focus === 'sounds' ? L('Le bruit vous empêche de dormir.') : focus === 'program' ? L('Votre endormissement et vos réveils nocturnes.') : focus === 'relax' ? L('Votre stress et vos pensées le soir.') : L('Vos horaires et vos habitudes du soir.') });
+  if (a.bed && a.wake) changes.push({ what: L('Horaires de sommeil enregistrés : coucher {b}, lever {w}', { b: a.bed, w: a.wake }), why: L('Vos horaires habituels.') });
+  if (['16', 'late'].includes(a.caffeine)) changes.push({ what: L('Conseil : dernière caféine avant 14 h'), why: L('Votre café de l’après-midi.') });
+  if (a.screens === 'daily') changes.push({ what: L('Conseil : écrans coupés 30 minutes avant le coucher'), why: L('Le téléphone ou la télé au lit.') });
+  if (a.room && a.room !== 'yes') changes.push({ what: L('Conseil : chambre sombre, calme et entre 18 et 20 °C'), why: L('Votre chambre.') });
+  if (a.nap === 'gt30') changes.push({ what: L('Conseil : sieste de 20 minutes maximum, avant 15 h'), why: L('Vos siestes.') });
+  if (a.weekend !== 'little' && a.weekend) changes.push({ what: L('Conseil : gardez une heure de lever proche, même le week-end'), why: L('Vos horaires qui changent.') });
+  if (a.snore === 'yes') changes.push({ what: L('Parlez de vos ronflements à un médecin : un examen du sommeil peut être utile'), why: L('Ronflements ou pauses respiratoires signalés.') });
+  saveState();
+  return changes;
+}
+function applyMenopauseAssessment(a) {
+  const changes = [];
+  const p = state.profile;
+  p.menopause = { regular: 'no', irregular: 'peri', lt1y: 'peri', gt1y: 'post', unsure: 'unsure' }[a.stage] || p.menopause;
+  changes.push({ what: L('Phase : {s}', { s: L(menoStage()) }), why: L('Votre cycle actuel.') });
+  const focus = { sleep: 'sleep', weight: 'belly', mood: 'mood', energy: 'fatigue', hot: 'hot' }[a.first];
+  if (focus) { p.menoFocus = focus; changes.push({ what: L('Priorité de votre programme : {f}', { f: assessLabel('menopause', 'first', a.first) }), why: L('Ce que vous voulez améliorer en premier.') }); }
+  const scores = Object.fromEntries(Object.entries(a).filter(([k]) => k.startsWith('sym_')).map(([k, v]) => [k.slice(4), Number(v)]));
+  state.menoBaseline = { at: todayKey(), scores };
+  const strong = Object.entries(scores).filter(([, v]) => v >= 2).map(([k]) => L(ASSESS.menopause.steps.find((st) => st.id === `sym_${k}`).title));
+  changes.push({ what: L('Vos symptômes d’aujourd’hui sont enregistrés comme point de départ'), why: strong.length ? L('Les plus marqués : {s}.', { s: strong.join(', ') }) : L('Vos réponses sur les symptômes.') });
+  if (scores.hot >= 2 || scores.sweats >= 2) changes.push({ what: L('Conseils du soir contre les bouffées de chaleur : alcool, épices et boissons chaudes à surveiller'), why: L('L’intensité de vos bouffées de chaleur.') });
+  if (a.bone === 'altered') changes.push({ what: L('Renforcement musculaire conseillé pour les os, avec l’accord de votre médecin'), why: L('Votre ostéodensitométrie.') });
+  if (a.hrt === 'considering') changes.push({ what: L('Le traitement hormonal se discute avec votre gynécologue : notez vos symptômes pour ce rendez-vous'), why: L('Vous vous renseignez sur le traitement hormonal.') });
+  saveState();
+  return changes;
+}
+function applySupplementsAssessment(a) {
+  const changes = [];
+  const supps = (a.current || []).filter((x) => x !== 'none');
+  const have = new Set((state.supplements || []).map((x) => x.preset));
+  const added = supps.filter((id) => !have.has(id)).map((id) => presetDraft(id)).filter(Boolean).map((d, i) => ({ ...d, id: `s${Date.now().toString(36)}b${i}` }));
+  if (added.length) state.supplements = [...(state.supplements || []), ...added];
+  if (supps.length) changes.push({ what: L('Ajoutés à vos compléments : {s}', { s: assessLabels('supplements', 'current', supps) }), why: L('Ce que vous prenez aujourd’hui.') });
+  const caution = [a.meds, a.condition, a.pregnant, a.reaction].includes('yes');
+  state.suppProfile = { goal: a.goal, caution, pregnant: a.pregnant === 'yes', format: a.format, budget: a.budget, at: todayKey() };
+  if (caution) changes.push({ what: L('Alerte affichée : vérifiez chaque complément avec votre médecin ou pharmacien'), why: a.pregnant === 'yes' ? L('Grossesse ou allaitement.') : L('Médicament, condition de santé ou réaction signalés.') });
+  if (a.adherence === 'forget') changes.push({ what: L('Conseil : prenez vos compléments avec un repas fixe pour ne plus oublier'), why: L('Vous oubliez souvent.') });
+  if (a.advisor === 'internet' || a.advisor === 'self') changes.push({ what: L('Les fiches du module indiquent le niveau de preuve de chaque complément'), why: L('Vos compléments ont été choisis sans avis professionnel.') });
+  saveState();
+  return changes;
+}
+const NUTRIENT_SIGNS = { tired: ['iron', 'b12', 'vitD'], hair: ['iron', 'zinc', 'protein'], nails: ['iron', 'zinc', 'protein'], cramps: ['magnesium', 'potassium'] };
+function applyNutrientsAssessment(a) {
+  const changes = [];
+  const watch = new Set();
+  Object.entries(NUTRIENT_SIGNS).forEach(([k, list]) => { if (a[k] === 'often') list.forEach((n) => watch.add(n)); });
+  if (a.sun === 'little') watch.add('vitD');
+  if (a.fruitveg === 'rarely') ['vitC', 'fiber', 'potassium'].forEach((n) => watch.add(n));
+  if (a.redmeat === 'no') ['iron', 'b12'].forEach((n) => watch.add(n));
+  if (a.fish === 'never') watch.add('omega3');
+  (a.deficiency || []).filter((x) => ['iron', 'vitD', 'b12'].includes(x)).forEach((n) => watch.add(n));
+  state.nutrientWatch = [...watch];
+  if (watch.size) changes.push({ what: L('À surveiller pour vous : {n}', { n: [...watch].map(nutrientName).join(', ') }), why: L('Vos signes du quotidien et vos habitudes.') });
+  else changes.push({ what: L('Aucun nutriment à surveiller en priorité'), why: L('Vos réponses.') });
+  if (watch.size && a.blood === 'no') changes.push({ what: L('Conseil : faites une prise de sang avec votre médecin pour vérifier'), why: L('Pas de prise de sang depuis plus d’un an.') });
+  if (watch.size) changes.push({ what: L('Les meilleures sources de ces nutriments sont mises en avant dans le module'), why: L('Pour les retrouver facilement.') });
+  saveState();
+  return changes;
+}
+function liftWhen(a) { return a.equip === 'gym' && a.exp !== 'never' && a.exp !== 'lt6' && !parqCaution(a); }
 let assessRun = null;
 function parqCaution(a) { return PARQ.some((_, i) => a[`parq${i}`] === 'yes'); }
 function assessVisible(def, i, a) { const s = def.steps[i]; return Boolean(s) && !(assessRun?.fromMain || []).includes(s.id) && (!s.when || s.when(a)); }
@@ -9460,17 +9637,33 @@ function startAssessment(mod) {
   const main = mainAnswers();
   const a = clone(state.anamnesis?.[mod]?.a || {});
   const fromMain = [];
-  ASSESS[mod].steps.forEach((st) => { const v = st.from?.(main); if (v !== undefined && v !== null && v !== '') { a[st.id] = v; fromMain.push(st.id); } });
+  ASSESS[mod].steps.forEach((st) => {
+    const v = st.from?.(main);
+    if (v !== undefined && v !== null && v !== '') { a[st.id] = v; fromMain.push(st.id); return; }
+    // Pre-selected from the first questionnaire, still shown so the person confirms or changes it.
+    const pre = st.pre?.(main);
+    if (a[st.id] === undefined && pre) a[st.id] = pre;
+  });
   assessRun = { mod, i: 0, a, fromMain, result: null };
   if (!assessVisible(ASSESS[mod], 0, a)) assessRun.i = assessMove(1);
   nav('assess');
 }
+const ASSESS_SUB = {
+  training: 'Une anamnèse complète pour construire un entraînement fait uniquement pour vous.',
+  nutrition: 'Une anamnèse complète pour construire un plan alimentaire fait uniquement pour vous.',
+  sleep: 'Une anamnèse complète pour comprendre vos nuits et vous proposer ce qui vous aide vraiment.',
+  menopause: 'Une anamnèse complète pour adapter votre programme à vos symptômes.',
+  supplements: 'Une anamnèse complète pour suivre vos compléments en toute sécurité.',
+  nutrients: 'Une anamnèse complète pour savoir quels nutriments surveiller pour vous.',
+};
+const ASSESS_NAME = { training: 'Entraînement', nutrition: 'Nutrition', sleep: 'Sommeil', menopause: 'Ménopause 40+', supplements: 'Compléments', nutrients: 'Vitamines et minéraux' };
+const assessAvailable = (mod) => mod !== 'menopause' || state.profile?.track === 'menopause' || (state.profile?.sex === 'female' && Number(state.profile?.age) >= 38);
 const anamnesisDate = (at) => new Date(`${at}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
 function assessCard(mod) {
   const done = state.anamnesis?.[mod];
   return done
     ? `<button class="assess-card done" data-assess-review="${mod}">${icon('check')}<span><b>${L('Votre évaluation personnalisée')}</b><small>${L('Mise à jour le {d}. Voyez vos réponses ou mettez-les à jour quand votre routine change.', { d: esc(anamnesisDate(done.at)) })}</small></span>${icon('chevron')}</button>`
-    : `<button class="assess-card" data-assess="${mod}">${icon('sparkle')}<span><b>${L('Créez votre évaluation personnalisée')}</b><small>${L(mod === 'training' ? 'Une anamnèse complète pour construire un entraînement fait uniquement pour vous.' : 'Une anamnèse complète pour construire un plan alimentaire fait uniquement pour vous.')}</small></span>${icon('chevron')}</button>`;
+    : `<button class="assess-card" data-assess="${mod}">${icon('sparkle')}<span><b>${L('Créez votre évaluation personnalisée')}</b><small>${L(ASSESS_SUB[mod])}</small></span>${icon('chevron')}</button>`;
 }
 // Saved anamnesis: every question with the person's answer, and what came from the first questionnaire.
 function assessAnswerText(step, v) {
@@ -9506,15 +9699,25 @@ function assessScreen() {
       <div class="question assess-done"><div class="info-icon">${icon('check')}</div><h1>${L('Votre plan a été ajusté')}</h1><p>${L('Voici chaque changement et la réponse qui l’a provoqué.')} ${L('Vos réponses sont enregistrées dans votre profil, dans Mon anamnèse.')}</p>
         <ul class="assess-changes">${changes.map((c) => `<li><b>${esc(c.what)}</b><small>${esc(c.why)}</small></li>`).join('')}</ul>
       </div>
-      <div class="nextbar"><button class="btn btn-primary btn-wide" data-as-finish>${L(def.mod === 'training' ? 'Voir mon entraînement' : 'Voir mon plan alimentaire')}</button></div>
+      <div class="nextbar"><button class="btn btn-primary btn-wide" data-as-finish>${L({ training: 'Voir mon entraînement', nutrition: 'Voir mon plan alimentaire', sleep: 'Voir mon espace Sommeil', menopause: 'Voir mon programme', supplements: 'Voir mes compléments', nutrients: 'Voir mes nutriments' }[def.mod])}</button></div>
     </main></div>`;
   }
   const step = def.steps[assessRun.i];
   const a = assessRun.a;
   const visible = def.steps.map((_, i) => i).filter((i) => assessVisible(def, i, a));
-  const pos = visible.indexOf(assessRun.i) + 1;
-  const percent = (pos / visible.length) * 100;
+  const counted = def.steps.map((_, i) => i).filter((i) => def.steps[i].kind !== 'intro' && (visible.includes(i) || (def.steps[i].id === 'rir' && liftWhen(a))));
+  const pos = Math.max(1, counted.indexOf(assessRun.i) + 1);
+  const percent = (pos / counted.length) * 100;
   let input = '';
+  if (step.kind === 'intro') {
+    return `<div class="onboard assess"><main class="onboard-main">
+    <div class="ob-top"><button class="back" data-as-back aria-label="${L('Retour')}">←</button>${logo()}${langChip()}</div>
+    <div class="question assess-intro"><div class="info-icon">${icon('sparkle')}</div><span class="assess-group">${esc(L(ASSESS_NAME[def.mod]))}</span><h1>${esc(L(step.title))}</h1>
+      <p>${L('Aucun plan tout fait. Le vôtre est construit à partir de vos réponses : votre objectif, votre routine, vos douleurs et ce que vous aimez. Répondez sans vous presser : c’est ainsi que nous arrivons au bon plan pour vous.')}</p>
+      <p class="fine">${L('{n} questions · vos réponses sont enregistrées dans votre profil, dans Mon anamnèse.', { n: visible.length - 1 })}</p></div>
+    <div class="nextbar"><button class="btn btn-primary btn-wide" data-as-next>${L('Commencer')}</button></div>
+  </main></div>`;
+  }
   if (step.kind === 'one') {
     input = `<div class="options">${step.opts.map(([v, t, s]) => `<button class="option ${a[step.id] === v ? 'selected' : ''}" data-as-v="${esc(v)}"><span>${esc(L(t))}</span>${s ? `<b>${esc(L(s))}</b>` : ''}</button>`).join('')}</div>`;
   } else if (step.kind === 'multi') {
@@ -9526,9 +9729,9 @@ function assessScreen() {
       <label><span>${L('Répétitions')}</span><div class="number-entry"><input class="input-big" id="as-reps" type="number" inputmode="numeric" min="1" max="30" step="1" value="${esc(v.reps || '')}"><span class="unit">${L('rép.')}</span></div></label></div>
       <button class="option ob-skip" data-as-skip>${L('Je ne fais pas cet exercice')}</button>`;
   }
-  const needsNext = step.kind === 'multi' || step.kind === 'lift';
+  const needsNext = step.kind === 'multi' || step.kind === 'lift' || (step.kind === 'one' && a[step.id] !== undefined);
   return `<div class="onboard assess"><main class="onboard-main">
-    <div class="ob-top"><button class="back" data-as-back aria-label="${L('Retour')}">←</button><div class="progress-steps"><i style="width:${percent}%"></i></div><small class="ob-percent">${pos}/${visible.length}</small>${langChip()}</div>
+    <div class="ob-top"><button class="back" data-as-back aria-label="${L('Retour')}">←</button><div class="progress-steps"><i style="width:${percent}%"></i></div><small class="ob-percent">${pos}/${counted.length}</small>${langChip()}</div>
     <div class="question">${step.group ? `<span class="assess-group">${esc(L(step.group))}</span>` : ''}<h1>${esc(L(step.title))}</h1>${step.sub ? `<p>${esc(L(step.sub))}</p>` : ''}${input}</div>
     ${needsNext ? `<div class="nextbar"><button class="btn btn-primary btn-wide" data-as-next>${L('Continuer')}</button></div>` : ''}
   </main></div>`;
@@ -9574,6 +9777,7 @@ function handleAssessClick(button) {
   if (button.dataset.asFinish !== undefined) {
     const def = ASSESS[assessRun.mod]; assessRun = null;
     if (def.mod === 'training') trainTab = hasTrainingPlan() ? 'mine' : 'plan';
+    if (def.mod === 'sleep' && state.sleepPrefs?.focus) sleepTab = state.sleepPrefs.focus;
     nav(def.route); return true;
   }
   return false;
@@ -9587,43 +9791,57 @@ function exAllowed(id) {
   const allow = EQUIP_ALLOW[tp.equip];
   return !allow || allow.includes(exEquip(id));
 }
+const assessLabel = (mod, id, v) => L(ASSESS[mod].steps.find((st) => st.id === id)?.opts?.find((o) => o[0] === v)?.[1] || String(v));
+const assessLabels = (mod, id, list) => (list || []).filter((v) => v !== 'none').map((v) => assessLabel(mod, id, v)).join(', ');
 function applyTrainingAssessment(a) {
   const changes = [];
   const initial = (id, why) => ((assessRun?.fromMain || []).includes(id) ? L('Votre questionnaire initial.') : why);
   const caution = parqCaution(a);
-  const level = caution || a.exp === 'never' || a.exp === 'lt6' ? 'beginner' : a.exp === '6to24' ? 'intermediate' : 'advanced';
+  const level = caution || a.exp === 'never' || a.exp === 'lt6' || a.fitness === 'low' ? 'beginner' : a.exp === '6to24' ? 'intermediate' : 'advanced';
   const place = a.equip === 'gym' ? 'gym' : a.equip === 'outdoor' ? 'outdoor' : 'home';
-  const goal = a.goal || trainQuiz().goal;
-  state.trainQuiz = { ...trainQuiz(), goal, place, level, days: String(Math.min(5, Number(a.days) || 3)), time: a.time || '45' };
-  const goalLabel = ASSESS.training.steps.find((s) => s.id === 'goal').opts.find((o) => o[0] === goal)?.[1];
-  changes.push({ what: L('Objectif d’entraînement : {g}', { g: L(goalLabel || '') }), why: initial('goal', L('Votre réponse sur l’objectif.')) });
+  const goal = a.goal === 'health' ? 'gentle' : a.goal || trainQuiz().goal;
+  const time = String(Math.min(60, Number(a.time) || 45));
+  state.trainQuiz = { ...trainQuiz(), goal, place, level, days: String(Math.min(5, Number(a.days) || 3)), time };
+  changes.push({ what: L('Objectif d’entraînement : {g}', { g: assessLabel('training', 'goal', a.goal) }), why: L('Votre réponse sur l’objectif.') });
   const levelName = { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Confirmé' }[level];
-  changes.push({ what: L('Niveau : {l}, volume de départ adapté', { l: L(levelName) }), why: caution ? L('Une réponse du questionnaire de santé PAR-Q+ demande de la prudence.') : initial('exp', L('Votre expérience en musculation.')) });
+  changes.push({ what: L('Niveau : {l}, volume de départ adapté', { l: L(levelName) }), why: caution ? L('Une réponse du questionnaire de santé PAR-Q+ demande de la prudence.') : a.fitness === 'low' ? L('Votre condition physique actuelle.') : initial('exp', L('Votre expérience en musculation.')) });
   if (caution) changes.push({ what: L('Intensité légère au départ et avis médical conseillé avant un effort intense'), why: L('Au moins un « oui » au questionnaire PAR-Q+.') });
+  // Exercises protected or removed.
+  const zones = [...new Set([...(a.limits || []).filter((k) => k !== 'none'), ...(a.surgery && !['none', 'other'].includes(a.surgery) ? [a.surgery] : [])])];
   const excluded = new Set();
-  (a.limits || []).forEach((k) => (LIMIT_EXCLUDE[k] || []).forEach((id) => excluded.add(id)));
-  (a.avoid || []).forEach((k) => (AVOID_EXCLUDE[k] || []).forEach((id) => excluded.add(id)));
-  state.trainPrefs = { equip: a.equip || 'gym', excluded: [...excluded], caution, rir: a.rir || '', at: todayKey() };
-  const limitNames = (a.limits || []).filter((k) => k !== 'none').map((k) => L({ shoulder: 'Épaule', knee: 'Genou', back: 'Bas du dos' }[k]));
-  if (limitNames.length) changes.push({ what: L('Exercices remplacés pour protéger : {z}', { z: limitNames.join(', ') }), why: L('Les limitations que vous avez indiquées.') });
+  zones.forEach((k) => (LIMIT_EXCLUDE[k] || []).forEach((id) => excluded.add(id)));
   const avoided = new Set((a.avoid || []).flatMap((k) => AVOID_EXCLUDE[k] || []));
+  avoided.forEach((id) => excluded.add(id));
+  if ((a.sports || []).includes('run')) ['treadmill', 'jumping'].forEach((id) => excluded.add(id));
+  state.trainPrefs = { equip: a.equip || 'gym', excluded: [...excluded], caution, rir: a.rir || '', at: todayKey() };
+  if (zones.length) changes.push({ what: L('Exercices remplacés pour protéger : {z}', { z: zones.map((z) => assessLabel('training', 'limits', z)).join(', ') }), why: a.surgery && a.surgery !== 'none' ? L('Vos douleurs, limitations et opérations récentes.') : L('Les limitations que vous avez indiquées.') });
   if (avoided.size) changes.push({ what: L('{n} exercices retirés de vos séances', { n: avoided.size }), why: L('Les exercices que vous ne voulez pas faire.') });
-  const equipLabel = ASSESS.training.steps.find((s) => s.id === 'equip').opts.find((o) => o[0] === a.equip)?.[1];
-  if (equipLabel) changes.push({ what: L('Séances construites pour : {e}', { e: L(equipLabel) }), why: initial('equip', L('Le matériel dont vous disposez.')) });
-  // Days, split and the programme itself.
+  if (a.equip) changes.push({ what: L('Séances construites pour : {e}', { e: assessLabel('training', 'equip', a.equip) }), why: initial('equip', L('Le matériel dont vous disposez.')) });
+  // Programme: days, split chosen by NutriPilot from the goal, then the priorities.
   const n = Math.max(2, Math.min(6, Number(a.days) || 3));
   const days = DEFAULT_DAYS[n];
-  const pattern = { full: ['full'], ul: ['upper', 'lower'], ppl: ['push', 'pull', 'legs'] }[a.split];
-  const split = pattern ? days.map((_, i) => pattern[i % pattern.length]) : suggestSplit(n, goal);
+  const split = suggestSplit(n, goal);
   state.trainPlan = { days: days.slice(), focus: Object.fromEntries(days.map((wd, i) => [wd, split[i]])), edited: {} };
   const program = buildPlanProgram();
+  const pick = (ids) => ids.find((id) => EXERCISES[id] && exAllowed(id) && (place === 'gym' || EXERCISES[id].home));
+  const addTo = (id, entry) => program.sessions.forEach((se) => { if (id && !se.ex.some((e) => e[0] === id)) se.ex.push([id, ...entry]); });
+  const bother = a.bother || [];
+  if (bother.includes('belly') || bother.includes('flab')) { addTo(pick(['plank', 'dead-bug', 'leg-raise', 'bicycle']), [3, '40 s', 30]); changes.push({ what: L('Un exercice de sangle abdominale ajouté à chaque séance'), why: L('Ce qui vous gêne le plus aujourd’hui.') }); }
+  if (bother.includes('pain') || zones.length) { addTo(pick(['cat-cow', 'bird-dog', 'thoracic-rot', 'hip-opener']), [2, '30 s', 20]); changes.push({ what: L('Mobilité ajoutée en fin de séance'), why: L('Vos douleurs.') }); }
+  if (bother.includes('tired') || a.style === 'cardio' || (goal === 'fat' && a.style === 'mixed')) { addTo(pick(['brisk-walk', 'bike', 'elliptical', 'stairs']), [1, '10 min', 0]); changes.push({ what: L('10 minutes de cardio à la fin de chaque séance'), why: a.style === 'cardio' ? L('Votre type d’entraînement préféré.') : L('Votre objectif et votre énergie au quotidien.') }); }
+  if (a.fitness === 'low') program.sessions.forEach((se) => se.ex.forEach((e) => { if (Number(e[3]) > 0) e[3] = Number(e[3]) + 15; }));
   state.customPrograms = [...(state.customPrograms || []).filter((x) => !x.fromPlanner), program].slice(-12);
   state.workoutProgram = program.id;
   state.trainingWeekdays = days.slice();
-  changes.push({ what: L('Nouveau programme : {n} séances par semaine ({s})', { n, s: splitSummary() }), why: L('Vos jours disponibles et l’organisation choisie.') });
+  changes.push({ what: L('Nouveau programme : {n} séances par semaine ({s})', { n, s: splitSummary() }), why: L('Vos jours disponibles et votre objectif.') });
+  if (a.trainTime) {
+    const r = reminders();
+    state.reminders = { ...(state.reminders || {}), workout: { ...r.workout, time: a.trainTime } };
+    changes.push({ what: L('Rappel d’entraînement à {t}', { t: a.trainTime }), why: L('L’heure de votre entraînement.') });
+  }
   // Starting loads from the reported sets (Epley), then the reserve adjusts them.
   const loads = {};
-  const factor = a.rir === '3+' ? 1 : a.rir === '0' ? 0.95 : 1;
+  const factor = a.rir === '0' ? 0.95 : 1;
   ['bench', 'squat', 'row'].forEach((id) => {
     const v = a[id];
     if (!v?.kg || excluded.has(id)) return;
@@ -9641,37 +9859,64 @@ function applyTrainingAssessment(a) {
 function applyNutritionAssessment(a) {
   const changes = [];
   const p = state.profile;
-  const fromMain = assessRun?.fromMain || [];
-  const label = (id, v) => L(ASSESS.nutrition.steps.find((s) => s.id === id).opts.find((o) => o[0] === v)?.[1] || v);
-  if (!fromMain.includes('allergies')) {
-    // Keep any custom words typed before, replace the known allergens.
-    const known = (a.allergies || []).filter((k) => k !== 'none');
-    const previous = String(p.allergies || '').split(/[,;/\n]+/).map((x) => x.trim()).filter((x) => x && x !== 'Aucun' && !ALLERGY_RULES.some(([re]) => re.test(x)));
-    p.allergies = [...known.map((k) => ALLERGY_KEY[k]), ...previous].join(', ') || 'Aucun';
-    if (known.length) changes.push({ what: L('Retirés de toutes vos recettes : {a}', { a: known.map((k) => label('allergies', k)).join(', ') }), why: L('Vos allergies et intolérances.') });
-  }
+  // Goal: weight goals recalculate calories; energy and digestion keep the weight goal and change the focus.
+  if (['lose', 'gain', 'maintain'].includes(a.goal) && a.goal !== p.goal) {
+    const next = calculatePlan({ ...p, goal: a.goal, target: a.goal === 'maintain' ? p.weight : p.target });
+    Object.assign(p, next);
+    changes.push({ what: L('Objectif : {g}. Calories et protéines recalculées : {k} kcal, {pr} g', { g: assessLabel('nutrition', 'goal', a.goal), k: fmt(p.dailyKcal), pr: p.protein }), why: L('Votre objectif principal.') });
+  } else if (a.goal === 'energy' || a.goal === 'digestion') {
+    p.eatFocus = a.goal;
+    changes.push({ what: L('Objectif : {g}. Conseils et recettes orientés dans ce sens', { g: assessLabel('nutrition', 'goal', a.goal) }), why: L('Votre objectif principal.') });
+  } else changes.push({ what: L('Objectif : {g}', { g: assessLabel('nutrition', 'goal', a.goal) }), why: L('Votre objectif principal.') });
+  const struggle = a.struggle || [];
+  if (struggle.includes('sweets') && !p.eatFocus) p.eatFocus = 'sugar';
+  if (struggle.includes('night')) p.hungerTime = 'evening';
+  if (struggle.includes('hunger') && Number(p.mealsPerDay) < 4) { p.mealsPerDay = 4; changes.push({ what: L('4 repas par jour avec une collation protéinée'), why: L('Vous avez faim toute la journée.') }); }
+  if (struggle.includes('time') && p.cooking !== '<15 min') { p.cooking = '<15 min'; changes.push({ what: L('Recettes prêtes en moins de 15 minutes'), why: L('Le manque de temps.') }); }
+  if (struggle.includes('sweets') || struggle.includes('night')) changes.push({ what: L('Conseils du jour pour {s}', { s: assessLabels('nutrition', 'struggle', struggle.filter((x) => ['sweets', 'night'].includes(x))).toLowerCase() }), why: L('Ce qui complique votre alimentation.') });
+  const conditions = (a.conditions || []).filter((x) => x !== 'none');
+  p.conditions = conditions;
+  if (conditions.length) changes.push({ what: L('Votre plan reste un guide général : suivez-le avec votre médecin ou nutritionniste'), why: L('Condition indiquée : {c}.', { c: assessLabels('nutrition', 'conditions', conditions) }) });
+  if (a.bowel === 'slow' || a.bloating === 'often') { p.fiberFocus = a.bowel === 'slow' ? 'more' : 'gentle'; changes.push({ what: a.bowel === 'slow' ? L('Plus de fibres et d’eau dans vos repères') : L('Conseils pour limiter les ballonnements'), why: L('Votre transit et votre digestion.') }); }
   const dislikeKeys = (a.dislikes || []).filter((k) => k !== 'none');
   p.dislikes = dislikeKeys.flatMap((k) => DISLIKE_ING[k] || []);
-  if (dislikeKeys.length) changes.push({ what: L('Recettes avec ces aliments retirées : {a}', { a: dislikeKeys.map((k) => label('dislikes', k)).join(', ') }), why: L('Ce que vous n’aimez pas.') });
+  if (dislikeKeys.length) changes.push({ what: L('Recettes avec ces aliments retirées : {a}', { a: assessLabels('nutrition', 'dislikes', dislikeKeys) }), why: L('Ce que vous ne mangez pas.') });
   p.loves = (a.loves || []).flatMap((k) => LOVE_ING[k] || []);
-  if ((a.loves || []).length) changes.push({ what: L('Plus souvent dans votre semaine : {a}', { a: a.loves.map((k) => label('loves', k)).join(', ') }), why: L('Ce que vous aimez le plus.') });
-  if (a.budget && !fromMain.includes('budget')) { p.budget = a.budget; if (a.budget === 'economy') changes.push({ what: L('Moins de produits chers (saumon, crevettes, bœuf…)'), why: L('Votre budget courses.') }); }
-  if (a.cooking && !fromMain.includes('cooking')) { p.cooking = a.cooking; changes.push({ what: L('Recettes prêtes en {t}', { t: label('cooking', a.cooking).toLowerCase() }), why: L('Le temps que vous avez pour cuisiner.') }); }
+  if ((a.loves || []).length) changes.push({ what: L('Plus souvent dans votre semaine : {a}', { a: assessLabels('nutrition', 'loves', a.loves) }), why: L('Ce que vous aimez le plus.') });
+  if (a.cook === 'ready') { p.cooking = '<15 min'; changes.push({ what: L('Recettes très rapides et repères pour choisir des plats prêts'), why: L('Vous achetez souvent du tout prêt.') }); }
+  p.cookSkill = a.skill || p.cookSkill;
+  p.kitchen = { appliances: (a.appliances || []), lunchbox: a.lunchbox, batch: a.batch };
+  if (a.skill === 'beginner') changes.push({ what: L('Recettes simples en priorité'), why: L('Votre niveau en cuisine.') });
+  if (a.batch === 'batch') changes.push({ what: L('Liste de courses de la semaine prête pour tout préparer en une fois'), why: L('Vous préférez cuisiner pour la semaine.') });
+  if (a.lunchbox === 'daily') changes.push({ what: L('Conseil : préparez votre gamelle du lendemain avec le dîner'), why: L('Vous emportez une gamelle tous les jours.') });
+  p.household = Number(a.household || 1);
+  if (p.household > 1) changes.push({ what: L('Liste de courses calculée pour {n} personnes', { n: p.household }), why: L('Le nombre de personnes pour qui vous cuisinez.') });
+  // Day rhythm: meals, reminders.
   const r = reminders(); const times = [...r.meals.times];
-  if (a.breakfast) times[0] = a.breakfast;
+  if (a.breakfast) times[0] = a.breakfast === 'skip' ? '' : a.breakfast;
+  if (a.lunch) times[1] = a.lunch;
   if (a.dinner) times[2] = a.dinner;
-  if (a.breakfast === '12:30') times[1] = '13:00';
-  const workout = a.trainTime && a.trainTime !== 'none' ? a.trainTime : '';
-  state.reminders = { ...(state.reminders || {}), meals: { ...r.meals, times }, ...(workout ? { workout: { ...r.workout, time: workout } } : {}) };
-  if (a.breakfast || a.dinner) changes.push({ what: L('Horaires des repas et des rappels : {b} et {d}', { b: times[0], d: times[2] }), why: L('Vos horaires habituels.') });
-  if (workout) changes.push({ what: L('Rappel d’entraînement à {t}', { t: workout }), why: L('L’heure de votre entraînement.') });
+  if (a.breakfast === 'skip' && Number(p.mealsPerDay) > 2) { p.mealsPerDay = Math.max(2, Number(p.mealsPerDay) - 1); times[0] = times[1]; }
+  state.reminders = { ...(state.reminders || {}), meals: { ...r.meals, times: times.filter(Boolean).length ? times.map((t, i) => t || DEFAULT_REMINDERS.meals.times[i]) : r.meals.times } };
+  changes.push({ what: L('Horaires des repas et des rappels : {t}', { t: [a.breakfast !== 'skip' ? times[0] : '', times[1], times[2]].filter(Boolean).join(' · ') }), why: L('Votre lever, votre coucher et vos horaires habituels.') });
+  if (a.sleepHours === 'lt6' || a.bed === '00:30') changes.push({ what: L('Pensez au module Sommeil : relaxation guidée et programme de 7 nuits'), why: L('Vos heures de sommeil.') });
+  p.eatOut = Number(a.eatOut || 0);
+  if (p.eatOut >= 3) changes.push({ what: L('{n} déjeuners au restaurant prévus dans la semaine, avec un repère pour bien choisir', { n: Math.min(5, p.eatOut) }), why: L('Les repas que vous prenez hors de chez vous.') });
+  p.cravings = a.cravings || '';
+  if (a.cravings && a.cravings !== 'none') changes.push({ what: L('Des alternatives pour vos envies de : {c}', { c: assessLabel('nutrition', 'cravings', a.cravings).toLowerCase() }), why: L('Ce que vous recherchez quand l’envie arrive.') });
   if (a.water) {
     const goal = Math.round(clamp(Number(lastWeight() || p.weight || 70) * 35, 1500, 3500) / 250) * 250;
     state.waterGoal = goal;
     changes.push({ what: L('Objectif d’eau : {ml} ml par jour', { ml: fmt(goal) }), why: a.water === 'low' ? L('Vous buvez moins de 1 litre : l’objectif est calculé sur votre poids, à atteindre progressivement.') : L('Calculé sur votre poids.') });
   }
-  p.eatOut = Number(a.eatOut || 0);
-  if (p.eatOut >= 3) changes.push({ what: L('{n} déjeuners au restaurant prévus dans la semaine, avec un repère pour bien choisir', { n: Math.min(5, p.eatOut) }), why: L('Les repas que vous prenez hors de chez vous.') });
+  p.alcohol = a.alcohol || '';
+  if (['2-3', 'daily'].includes(a.alcohol)) changes.push({ what: L('Les calories de l’alcool sont prises en compte dans vos conseils'), why: L('Votre consommation d’alcool.') });
+  const supps = (a.supplements || []).filter((x) => x !== 'none');
+  const have = new Set((state.supplements || []).map((x) => x.preset));
+  const added = supps.filter((id) => !have.has(id)).map((id) => presetDraft(id)).filter(Boolean).map((d, i) => ({ ...d, id: `s${Date.now().toString(36)}a${i}` }));
+  if (added.length) state.supplements = [...(state.supplements || []), ...added];
+  if (supps.length) changes.push({ what: L('Vos compléments sont enregistrés dans le module Compléments : {s}', { s: assessLabels('nutrition', 'supplements', supps) }), why: L('Pour éviter les doublons.') });
+  if (a.caffeine === '3+') changes.push({ what: L('Conseil : dernière caféine avant 16 h pour mieux dormir'), why: L('Votre consommation de café.') });
   state.weekPlan = buildLocalWeek(); state.planSource = 'local'; state.shoppingChecked = {};
   changes.push({ what: L('Nouvelle semaine de repas et liste de courses'), why: L('Toutes les réponses ci-dessus.') });
   saveState();
