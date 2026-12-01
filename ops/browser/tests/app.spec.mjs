@@ -581,8 +581,16 @@ test('Day appearance remains across routes and reload and restores the original 
   expect(header.x + header.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed','true');
+  const top = await page.locator('.app-head').evaluate(el => {
+    document.documentElement.classList.add('cap-ios');
+    document.documentElement.style.setProperty('--safe-area-inset-top', '12px');
+    const inset = getComputedStyle(document.body, '::before');
+    return { y: el.getBoundingClientRect().top, height: inset.height, color: inset.backgroundColor, header: getComputedStyle(el).backgroundColor };
+  });
+  expect(top).toEqual({ y: 12, height: '12px', color: top.header, header: 'rgb(203, 221, 229)' });
+
   await expect(html).toHaveAttribute('data-appearance','day');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#ECF4F4');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#CBDDE5');
   await page.goto('/#app');
   await expect(page.locator('#mission-preview')).toBeVisible();
   expect(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor)).not.toBe(background);
