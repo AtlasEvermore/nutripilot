@@ -97,10 +97,10 @@
       },
       "ios_artifact": {
         "status": "verified",
-        "verifiedAt": "2026-11-30T22:46:43Z",
-        "verifiedBy": "GitHub Actions iOS signing and development-agent",
+        "verifiedAt": "2026-12-01T22:53:02Z",
+        "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-30.md: GitHub Actions job 142205535043 verified and published the signed iOS 18.3.0 build 801 payload, archive 15429679707; signed native tree matches the candidate. Archive digest from GitHub, no independent download."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: iOS signed artifact run 46519904879 succeeded on 0a9d7ed, whose native tree f457b1cc equals the candidate native tree; native unchanged since; build not re-downloaded"
         ]
       },
       "android_configuration": {

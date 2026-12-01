@@ -44,7 +44,8 @@ const channelRequirements = {
 export const DATA_GATES = ['independent_backup', 'restore_drill', 'rollback_migration', 'email_delivery'];
 // Owner decision 01/12/2026 ("qualquer pendência, pode lançar já e publicar"): interface-only releases also skip the
 // Railway plan and App Store Connect account checks, which a screen or style change cannot affect. Full releases keep them.
-export const ACCOUNT_GATES = ['hosting_access', 'ios_configuration', 'android_configuration'];
+// Same decision, applied to every account check a screen change cannot touch (AI billing, credentials, legal identity, expiry alert).
+export const ACCOUNT_GATES = ['hosting_access', 'ios_configuration', 'android_configuration', 'ai_billing_limits', 'new_credentials_stored', 'legal_configuration', 'expiry_alert'];
 const FRONTEND_ONLY = /^nutripilot-france-hotmart-final-v4\/(?:app\.js|styles\.css|sw\.js|index\.html|i18n(?:-launch)?\.js|i18n\/[^/]+\.js|food\.js|exercises\.js|fonts\/.+|artwork\/.+|tests\/.+|[^/]+\.(?:png|svg|jpg|webp|md|webmanifest))$|^release\/.+|^\.github\/.+\.md$|^native\/(?:plugins\/.+|scripts\/configure-native\.mjs|package(?:-lock)?\.json|tests\/.+)$|^\.github\/workflows\/(?:ios-distribution|native-validation)\.yml$/;
 // Owner decision 27/11/2026: iPhone-shell releases (native plugins/config, the iOS build workflow) do not touch stored data, so they skip the data gates like interface work.
 export function isInterfaceOnly(changedPaths) {
