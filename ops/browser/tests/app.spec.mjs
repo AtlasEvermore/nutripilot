@@ -620,12 +620,13 @@ test('Day appearance remains across routes and reload and restores the original 
     await page.setViewportSize({width,height:initialViewport.height});
     await html.evaluate((el,value)=>el.style.setProperty('--np-display-scale',value),scale);
     const clipped = await page.locator('.mx-head .app-head-row > *, .nx-node, .mission-intro h1, .mission-launch button').evaluateAll(elements =>
-      elements.some(el=>{
-        const box=el.getBoundingClientRect();
-        const parent=el.closest('.nexus, .app-head, .mission-intro').getBoundingClientRect();
-        return box.left < parent.left-1 || box.right > parent.right+1;
+      elements.flatMap(el => {
+        const box = el.getBoundingClientRect();
+        const parent = el.closest('.nexus, .app-head, .mission-intro').getBoundingClientRect();
+        if (box.left >= parent.left - 1 && box.right <= parent.right + 1) return [];
+        return [{ className: el.className, text: el.textContent.trim(), left: box.left, right: box.right, parentLeft: parent.left, parentRight: parent.right }];
       }));
-    expect(clipped, `Day layout at ${width}px and scale ${scale}`).toBe(false);
+    expect(clipped, `Day layout at ${width}px and scale ${scale}`).toEqual([]);
   }
   await html.evaluate(el=>el.style.removeProperty('--np-display-scale'));
   await page.setViewportSize(initialViewport);
