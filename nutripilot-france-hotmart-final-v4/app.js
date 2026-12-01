@@ -2535,6 +2535,7 @@ const ICONS = {
   sparkle: '<path d="M12 3.5 13.8 10l6.7 2-6.7 2L12 20.5 10.2 14 3.5 12l6.7-2z"/>',
   fork: '<path d="M7 3.5v7a2 2 0 0 0 4 0v-7M9 10.5v10M16.5 20.5V3.5c-2 1-3 3.6-3 6.5v3h3"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
   flag: '<path d="M6 21V4M6 4.5h10l-2 3.5 2 3.5H6"/>',
   info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>',
   cart: '<path d="M3.5 4.5h2.2l2 10.5h9.6l2-7.5H7"/><circle cx="9.5" cy="19" r="1.3"/><circle cx="16.5" cy="19" r="1.3"/>',
@@ -3627,6 +3628,96 @@ function ecosystemPromise() {
     <div class="eco-pillars">${pillars.map(([ico, t, d]) => `<div class="eco-pillar">${icon(ico)}<b>${L(t)}</b><small>${L(d)}</small></div>`).join('')}</div>
   </section>`;
 }
+// 24 h · Um dia com o NutriPilot: os 9 apps no relógio do dia da pessoa (horários reais do perfil).
+const pulseMin = (s, d) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(s || '')); return m ? (+m[1] * 60 + +m[2]) % 1440 : d; };
+const pulseHM = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+function dayPulsePlan() {
+  const r = reminders();
+  const t = r.meals?.times || [];
+  const breakfast = pulseMin(t[0], 480), lunch = pulseMin(t[1], 750), dinner = pulseMin(t[2], 1170);
+  const bed = pulseMin(state.sleepPrefs?.bed, 1350), train = pulseMin(r.workout?.time, 1080);
+  const list = [
+    [breakfast - 60, 'supplements', 'Vos compléments', 'Chaque complément au bon moment, sans rien oublier.'],
+    [breakfast, 'nutrition', 'Petit-déjeuner', 'Déjà calculé pour vous : calories et protéines de votre plan.'],
+    [breakfast + 150, 'nutrients', 'Vitamines et nutriments', 'Voyez ce qui manque aujourd’hui : fer, vitamine D, magnésium.'],
+    [lunch, 'scanner', 'Déjeuner', 'Photographiez l’assiette : calories et macros en quelques secondes.'],
+    [lunch + 180, 'coach', 'Coach', 'Une faim, un doute ? Une réponse pour votre cas, à toute heure.'],
+    [train, 'training', 'Entraînement', 'La séance du jour, avec charges et repos enregistrés.'],
+    [dinner, 'recipes', 'Dîner', 'Une recette du monde qui respecte vos objectifs.'],
+    [bed - 75, 'menopause', 'Ménopause 40+', 'Symptômes du jour notés : le programme s’ajuste.'],
+    [bed, 'sleep', 'Sommeil', 'Une routine pour décrocher et mieux dormir.'],
+  ].map(([min, id, title, line]) => ({ min: ((min % 1440) + 1440) % 1440, m: moduleById(id), title, line })).filter((x) => x.m)
+    .sort((a, b) => a.min - b.min);
+  for (let i = 1; i < list.length; i++) if (list[i].min - list[i - 1].min < 60) list[i].min = (list[i - 1].min + 60) % 1440;
+  return list;
+}
+let pulseSel = -1;
+let pulseTimer = 0;
+function pulseNow() { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+function pulseNextIndex(list, now = pulseNow()) { const i = list.findIndex((x) => x.min >= now); return i < 0 ? 0 : i; }
+function pulseRel(min) {
+  let d = min - pulseNow(); if (d < -30) d += 1440;
+  if (Math.abs(d) <= 30) return L('Maintenant');
+  const h = Math.floor(d / 60), m = d % 60;
+  return L('Dans {t}', { t: h ? `${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}` : `${m} min` });
+}
+function pulseCenter(x) {
+  return `<span class="dp-c-time">${pulseHM(x.min)}</span><span class="dp-c-name ${x.m.tone}">${icon(x.m.icon)}${esc(L(APP_SHORT[x.m.id] || x.m.name))}</span><small>${pulseRel(x.min)}</small>`;
+}
+function pulseDetail(x, i, n) {
+  const open = fullAccess() || x.m.free || ownedModules().includes(x.m.id);
+  return `<div class="dp-detail ${x.m.tone}"><div class="dp-d-top"><span class="dp-d-ico">${icon(x.m.icon)}</span><span class="dp-d-meta"><small>${pulseHM(x.min)} · ${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</small><b>${esc(L(x.title))}</b></span></div><p>${esc(L(x.line))}</p><button class="dp-open" data-go="${x.m.route}">${L(open ? 'Ouvrir {app}' : 'Découvrir {app}', { app: L(APP_SHORT[x.m.id] || x.m.name) })}${icon('chevron')}</button></div>`;
+}
+function dayPulse() {
+  const list = dayPulsePlan();
+  const now = pulseNow();
+  if (pulseSel < 0 || pulseSel >= list.length) pulseSel = pulseNextIndex(list, now);
+  const sel = list[pulseSel];
+  const deg = (min) => (min / 1440) * 360;
+  const pt = (min, r) => { const a = (deg(min) - 90) * Math.PI / 180; return [50 + r * Math.cos(a), 50 + r * Math.sin(a)]; };
+  const arc = (from, to, r) => { const [x1, y1] = pt(from, r), [x2, y2] = pt(to, r); const span = ((to - from) + 1440) % 1440; return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 ${span > 720 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`; };
+  const ticks = Array.from({ length: 96 }, (_, k) => { const min = k * 15; const big = k % 4 === 0; const [x1, y1] = pt(min, big ? 39.2 : 40.2), [x2, y2] = pt(min, 41.6); return `<line class="${k % 24 === 0 ? 'q' : big ? 'h' : ''}" x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}"/>`; }).join('');
+  const labels = [0, 6, 12, 18].map((h) => { const [x, y] = pt(h * 60, 34.6); return `<text x="${x.toFixed(2)}" y="${(y + 1.3).toFixed(2)}">${String(h).padStart(2, '0')}</text>`; }).join('');
+  const nodes = list.map((x, i) => { const [px, py] = pt(x.min, 44); return `<button class="dp-node ${x.m.tone} ${i === pulseSel ? 'on' : ''} ${x.min <= now ? 'past' : ''}" style="--x:${px.toFixed(2)}%;--y:${py.toFixed(2)}%;--i:${i}" data-pulse="${i}" aria-pressed="${i === pulseSel}" aria-label="${esc(`${pulseHM(x.min)} · ${L(x.title)}`)}"><span>${icon(x.m.icon)}</span></button>`; }).join('');
+  return `<section class="day-pulse" aria-label="${esc(L('Une journée avec NutriPilot'))}">
+    <div class="dp-head"><span class="orbit-eyebrow">NUTRIPILOT / 24 H</span><button class="dp-play" data-pulse-play aria-label="${esc(L('Voir ma journée'))}">${icon('play')}<span>${L('Voir ma journée')}</span></button></div>
+    <h2 class="dp-title">${L('Une journée avec NutriPilot.')}</h2>
+    <p class="dp-hint">${L('Vos 9 apps aux heures de votre journée. Touchez un horaire.')}</p>
+    <div class="dp-stage" style="--now:${deg(now).toFixed(2)}deg;--sel:${deg(sel.min).toFixed(2)}deg">
+      <svg class="dp-dial" viewBox="0 0 100 100" aria-hidden="true">
+        <defs><linearGradient id="dpDay" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--dp-day-a)"/><stop offset="1" stop-color="var(--dp-day-b)"/></linearGradient></defs>
+        <circle class="dp-track" cx="50" cy="50" r="44"/>
+        <path class="dp-night" d="${arc(1080, 360, 44)}"/><path class="dp-day" d="${arc(360, 1080, 44)}"/>
+        ${[[0, 360, 'n'], [360, 1080, 'd'], [1080, 1440, 'n']].filter(([a]) => now > a).map(([a, b, k]) => `<path class="dp-lit ${k}" d="${arc(a, Math.min(b, now) - (Math.min(b, now) === 1440 ? 1 : 0), 44)}"/>`).join('')}
+        <g class="dp-ticks">${ticks}</g><g class="dp-labels">${labels}</g>
+        <circle class="dp-inner" cx="50" cy="50" r="30"/>
+      </svg>
+            <span class="dp-now" aria-hidden="true"><i></i></span>
+      <div class="dp-center" aria-live="polite">${pulseCenter(sel)}</div>
+      ${nodes}
+    </div>
+    <div class="dp-legend" aria-hidden="true"><span><i class="d"></i>${L('Jour')}</span><span><i class="n"></i>${L('Nuit')}</span><span><i class="k"></i>${L('Maintenant')}</span></div>
+    <div id="dp-detail" aria-live="polite">${pulseDetail(sel, pulseSel, list.length)}</div>
+  </section>`;
+}
+function selectPulse(i, keepPlay = false) {
+  if (!keepPlay) stopPulsePlay();
+  const box = app.querySelector('.day-pulse'); if (!box) return;
+  const list = dayPulsePlan(); pulseSel = Math.max(0, Math.min(list.length - 1, Number(i) || 0)); const x = list[pulseSel];
+  box.querySelector('.dp-stage')?.style.setProperty('--sel', `${((x.min / 1440) * 360).toFixed(2)}deg`);
+  box.querySelectorAll('[data-pulse]').forEach((el) => { const on = Number(el.dataset.pulse) === pulseSel; el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); });
+  box.querySelector('.dp-center').innerHTML = pulseCenter(x);
+  box.querySelector('#dp-detail').innerHTML = pulseDetail(x, pulseSel, list.length);
+  haptic('light');
+}
+function stopPulsePlay() { clearInterval(pulseTimer); pulseTimer = 0; app.querySelector('.day-pulse')?.classList.remove('playing'); }
+function playPulse() {
+  if (pulseTimer) return stopPulsePlay();
+  const box = app.querySelector('.day-pulse'); if (!box) return;
+  box.classList.add('playing');
+  let i = 0; selectPulse(0, true);
+  pulseTimer = setInterval(() => { i += 1; if (i >= dayPulsePlan().length || !document.body.contains(box)) { stopPulsePlay(); selectPulse(pulseNextIndex(dayPulsePlan()), true); return; } selectPulse(i, true); }, 1500);
+}
 function discoveryHero(kind = 'apps') {
   const v = MV();
   return `<section class="discovery-hero" aria-labelledby="discovery-title">
@@ -3636,7 +3727,7 @@ function discoveryHero(kind = 'apps') {
       <div class="discovery-actions"><button class="btn btn-lime" data-go="modules" data-scroll="discovery-library">${L('Découvrir l’écosystème de santé')} ${icon('chevron')}</button><button class="discovery-secondary" data-go="${kind === 'home' ? 'modules' : 'app'}">${L(kind === 'home' ? 'Tous vos espaces' : 'Aujourd’hui')}${icon('chevron')}</button></div>
       <div class="discovery-proof"><span><b>${v.r}</b>${L('recettes')}</span><span><b>${v.e}</b>${L('exercices')}</span><span><b>${String(MODULES.length).padStart(2,'0')}</b>${L('Modules')}</span></div>
     </div>
-    ${constellationMap()}
+    ${dayPulse()}
   </section>`;
 }
 function discoveryFilters() {
@@ -9464,6 +9555,16 @@ function a11yPass(root) {
 }
 
 function bind() {
+  app.querySelector('.dp-stage')?.addEventListener('keydown',event=>{
+    if(!['ArrowRight','ArrowLeft','ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
+    const nodes=[...event.currentTarget.querySelectorAll('[data-pulse]')];
+    const current=nodes.indexOf(document.activeElement);if(current<0)return;
+    event.preventDefault();
+    const rtl=document.documentElement.dir==='rtl';
+    const forward=event.key==='ArrowDown' || event.key===(rtl?'ArrowLeft':'ArrowRight');
+    const index=event.key==='Home'?0:event.key==='End'?nodes.length-1:(current+(forward?1:-1)+nodes.length)%nodes.length;
+    nodes[index].focus({preventScroll:true});selectPulse(nodes[index].dataset.pulse);
+  });
   app.querySelector('.constellation-nodes')?.addEventListener('keydown',event=>{
     if(!['ArrowRight','ArrowLeft','ArrowDown','ArrowUp','Home','End'].includes(event.key))return;
     const nodes=[...event.currentTarget.querySelectorAll('[data-atlas-select]')];
@@ -9537,6 +9638,8 @@ function bind() {
       return;
     }
     if(button.dataset.openCommand!==undefined)return openCommand();
+    if(button.dataset.pulse!==undefined)return selectPulse(button.dataset.pulse);
+    if(button.dataset.pulsePlay!==undefined)return playPulse();
     if(button.dataset.atlasSelect!==undefined)return selectConstellation(button.dataset.atlasSelect);
     if(button.dataset.atlasLink!==undefined)return selectConstellation(button.dataset.atlasLink);
     if(button.dataset.historyDay!==undefined)return selectHistoryDay(button.dataset.historyDay);

@@ -123,11 +123,14 @@ function discoveryContext() {
     moduleById: id => ctx.MODULES.find(m => m.id === id),
     EXERCISES: { squat: { name: 'Squat' }, pushup: { name: 'Pompes' } }, exAnim: id => `<span class="ex-anim">${id}</span>`, exName: id => ctx.EXERCISES[id]?.name || id,
     Billing: { plans() { throw new Error('Discovery must not query the storefront'); }, trialDays() { throw new Error('Trials belong in Plans'); } },
+    reminders: () => ({ meals: { times: ['08:00', '12:30', '19:30'] }, workout: { time: '18:00' } }), fullAccess: () => false, pulseSel: -1,
   });
   const start = source.indexOf('const MODULES = [');
   vm.runInContext(source.slice(start, source.indexOf('\n];', start) + 3) + '\nthis.MODULES = MODULES;', ctx);
   ctx.APP_SHORT = Object.fromEntries(ctx.MODULES.map(m => [m.id, m.short || m.name]));
-  for (const name of ['moduleArtwork', 'modCard', 'modulePreview', 'moduleLockedScreen', 'revoHero', 'modsForMe', 'discoveryCategory', 'constellationModule', 'atlasLinksOf', 'demoReelIds', 'trainingDemoReel', 'constellationDetail', 'constellationMap', 'discoveryHero', 'ecosystemPromise', 'discoveryFilters', 'appIcon', 'modulesScreen']) load(ctx, name);
+  const pulseStart = source.indexOf('const pulseMin = ');
+  vm.runInContext(source.slice(pulseStart, source.indexOf('\n', source.indexOf('const pulseHM = ', pulseStart))) + '\nthis.pulseMin = pulseMin; this.pulseHM = pulseHM;', ctx);
+  for (const name of ['dayPulsePlan', 'pulseNow', 'pulseNextIndex', 'pulseRel', 'pulseCenter', 'pulseDetail', 'dayPulse', 'moduleArtwork', 'modCard', 'modulePreview', 'moduleLockedScreen', 'revoHero', 'modsForMe', 'discoveryCategory', 'constellationModule', 'atlasLinksOf', 'demoReelIds', 'trainingDemoReel', 'constellationDetail', 'constellationMap', 'discoveryHero', 'ecosystemPromise', 'discoveryFilters', 'appIcon', 'modulesScreen']) load(ctx, name);
   return ctx;
 }
 
@@ -156,6 +159,8 @@ test('Every module has local artwork, a resource preview and no price, offer or 
   const apps = ctx.modulesScreen();
   assert.doesNotMatch(apps, /jours gratuits|\/ mois|Économisez|kit-card|mod-cards|revo-hero/);
   assert.equal((apps.match(/class="app-icon /g) || []).length, 9);
+  assert.equal((apps.match(/data-pulse="\d"/g) || []).length, 9);
+  assert.equal(JSON.stringify(ctx.dayPulsePlan().map(x => ctx.pulseHM(x.min))), JSON.stringify(['07:00', '08:00', '10:30', '12:30', '15:30', '18:00', '19:30', '21:15', '22:30']));
   for (const category of ['nourish','move','restore']) {
     ctx.discoveryFilter=category; const filtered=ctx.modulesScreen();
     const expected=ctx.MODULES.filter(m=>ctx.discoveryCategory(m.id)===category).length;
