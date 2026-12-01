@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "6f3c09f6a3e41144c485d22724a9254546aec262",
+  "applicationTree": "167907b57751cc0980e8c4b386ca107f1be217e7",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T20:28:41Z",
+        "verifiedAt": "2026-12-01T23:51:28Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 6f3c09f6a3e41144c485d22724a9254546aec262 (Meus apps: relógio de 24 h no lugar da órbita, somente interface, aprovado pelo proprietário): npm run check, npm test (103) e 82 testes de navegador Chromium aprovados."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 167907b57751cc0980e8c4b386ca107f1be217e7 (anamnese completa dos 6 módulos, somente interface, aprovada pelo proprietário): npm run check, npm test (103) e 86 testes de navegador Chromium aprovados; 98 telas auditadas sem sobreposição em 6 idiomas, claro e escuro, 320 px a tablet."
         ]
       },
       "expiry_alert": {
