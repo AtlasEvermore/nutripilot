@@ -100,6 +100,32 @@ for (const status of [503, 401]) {
   });
 }
 
+test('Sign out clears both account credentials and returns to sign-in after reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('nutripilot_v7')) return;
+    localStorage.setItem('nutripilot_v7', JSON.stringify({
+      lang:'pt', basicsDone:true, helloSeen:true, onboarding:true, premium:true, accessToken:'subscriber-token',
+      accountToken:'account-token', premiumEmail:'test@example.com', accountEmail:'test@example.com',
+      subscriptionPlan:'complete_annual', profile:{name:'Browser Test'}
+    }));
+  });
+  await page.route('**/api/access/status', route => route.fulfill({ json:{ premium:true, email:'test@example.com', plan:'complete_annual' } }));
+  await page.route('**/api/user/state', route => route.fulfill({ json:{} }));
+  await page.goto('/#settings');
+  await page.locator('[data-logout]').click();
+  await expect(page).toHaveURL(/#access$/);
+  await expect(page.locator('#access-email')).toHaveValue('');
+  await page.reload();
+  await expect(page).toHaveURL(/#access$/);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')));
+  expect(saved).toMatchObject({
+    premium:false, accessToken:'', accountToken:'', premiumEmail:'', accountEmail:'',
+    subscriptionPlan:'', profile:{ name:'Browser Test' }
+  });
+  await page.goto('/#settings');
+  await expect(page.locator('[data-logout]')).toHaveCount(0);
+});
+
 test('Purpose filters narrow discovery without losing modules, keyboard focus or navigation', async ({page},testInfo) => {
   await seed(page);await page.goto('/#modules');
   for(const [category,count] of [['nourish',5],['move',2],['restore',2],['all',9]]) {
