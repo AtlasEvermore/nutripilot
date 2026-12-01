@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "d208c7a1c087fdd5094afe9e668b8a3b66b22ec5",
+  "applicationTree": "f1f808303b40befca727fc3f4b9c10babdfac505",
   "channels": [
     "ios"
   ],
@@ -33,10 +33,10 @@
       },
       "new_credentials_stored": {
         "status": "verified",
-        "verifiedAt": "2026-11-24T16:06:00Z",
+        "verifiedAt": "2026-12-01T18:14:21Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: variable names unchanged (values not read); OpenAI billing active and Resend delivery confirm they are in use"
+          "release/PREPARE_EVIDENCE_2026-12-01.md: Production health run 46712355021 reported access secret, e-mail and AI configured and AI provider not failing; owner access code e-mail delivered by Resend at 13:32Z; values not read"
         ]
       },
       "ai_billing_limits": {
@@ -57,10 +57,10 @@
       },
       "legal_configuration": {
         "status": "verified",
-        "verifiedAt": "2026-11-24T16:05:44Z",
+        "verifiedAt": "2026-12-01T18:14:21Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-11-24.md: production /terms, /privacy, /delete-account HTTP 200 with NutriPilot content; legal.mjs unchanged"
+          "release/PREPARE_EVIDENCE_2026-12-01.md: Production health run 46712355021 returned /terms and /privacy HTTP 200 with content in production; legal.mjs and the /delete-account route unchanged since the 2026-11-24 check"
         ]
       },
       "rollback_migration": {
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T14:39:31Z",
+        "verifiedAt": "2026-12-01T18:13:30Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore d208c7a1c087fdd5094afe9e668b8a3b66b22ec5 (modo dia, somente interface): npm run check, npm test e 76 testes de navegador do app aprovados; contraste medido em 28 telas; modo noite idêntico."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore f1f808303b40befca727fc3f4b9c10babdfac505 (tela Planos no modo dia, somente interface, aprovada pelo proprietário): npm run check, npm test (103) e 82 testes de navegador Chromium aprovados; modo noite idêntico."
         ]
       },
       "expiry_alert": {
