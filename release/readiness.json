@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "8dbdfdca5b741d369898f1671fcd011c456eb806",
+  "applicationTree": "d208c7a1c087fdd5094afe9e668b8a3b66b22ec5",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T13:32:26Z",
+        "verifiedAt": "2026-12-01T14:39:31Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: Árvore 8dbdfdca5b741d369898f1671fcd011c456eb806: npm run check, npm test (103 aprovados) e testes do painel no Chromium desktop/mobile aprovados, incluindo criação e redefinição de senha por código de e-mail. Deploy manual pelo workflow Railway, que exige a ponta de main com as duas verificações aprovadas e o gate prepare."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore d208c7a1c087fdd5094afe9e668b8a3b66b22ec5 (modo dia, somente interface): npm run check, npm test e 76 testes de navegador do app aprovados; contraste medido em 28 telas; modo noite idêntico."
         ]
       },
       "expiry_alert": {
@@ -201,5 +201,5 @@
   "deferredChannels": [
     "android"
   ],
-  "productionCommit": "27baccf89950b8dbd2e63bad5107ff364bf40c82"
+  "productionCommit": "e4a3dee55c9f235eea246ea0b33f00a65089b0f7"
 }
