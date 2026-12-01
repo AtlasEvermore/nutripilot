@@ -1009,14 +1009,14 @@ async function aiGate(url) {
 // expired token on the phone is renewed from the store purchase before giving up.
 function takeFreshToken(response, expectedToken = state.accessToken) {
   const fresh = response?.headers?.get?.('X-NP-Token');
-  if (fresh && state.accessToken === expectedToken && fresh !== state.accessToken) { state.accessToken = fresh; saveState(false); }
+  if (fresh && expectedToken && state.accessToken === expectedToken && fresh !== state.accessToken) { state.accessToken = fresh; saveState(false); }
 }
 async function apiFetch(url, options = {}) {
   await aiGate(url);
   let requestToken = state.accessToken;
   let response = await fetch(url, { ...options, headers: authHeaders(options.headers || {}) });
   takeFreshToken(response, requestToken);
-  if (response.status === 401 && state.accessToken === requestToken && Billing.native() && !options._retried) {
+  if (response.status === 401 && requestToken && state.accessToken === requestToken && Billing.native() && !options._retried) {
     try {
       const data = await NativeBilling.verify();
       if (data?.premium && data.token && state.accessToken === requestToken) {
@@ -2730,7 +2730,12 @@ const NativeBilling = {
     try {
       await P.configure({ apiKey: key });
       metaLink(!!state.helloSeen);
-      if (this.email() && this.token()) await P.logIn({ appUserID: await this.appUserIdFor(this.email()) });
+      const currentToken = this.token();
+      const email = this.email();
+      if (email && currentToken) {
+        const appUserID = await this.appUserIdFor(email);
+        if (this.token() === currentToken) await P.logIn({ appUserID });
+      }
       // Revalidate any purchase this device holds: an e-mail account, or a device purchase made without one.
       if (this.token()) this.silentCheck();
       P.addCustomerInfoUpdateListener?.(() => { if (this.token()) this.silentCheck(); });
@@ -2753,11 +2758,15 @@ const NativeBilling = {
     } catch (error) { console.error('billing start', error); this.started = false; }
   },
   async silentCheck() {
+    const token = this.token();
+    if (!token) return;
     try {
       const data = await this.verify();
+      if (this.token() !== token) return;
       if (data?.premium && data.token) {
         Object.assign(state, { premium: true, accessToken: data.token, subscriptionPlan: data.plan || state.subscriptionPlan, premiumEmail: data.email || state.premiumEmail });
         await pullRemoteState();
+        if (state.accessToken !== data.token) return;
         saveState(false);
         nav(state.onboarding ? 'app' : 'onboarding');
       } else if (data?.premium === false) {
@@ -8770,7 +8779,7 @@ function settings() {
       <button class="btn btn-ghost btn-wide" data-go="support">${L('Aide & support')}</button>
       <button class="btn btn-ghost btn-wide" data-go="tour">${L('Découvrir l’application')}</button>
       <button class="btn btn-ghost btn-wide" data-go="legal">${L('Confidentialité & informations')}</button>
-      <button class="btn btn-ghost btn-wide" data-logout>${L('Se déconnecter')}</button>
+      ${NativeBilling.token() ? `<button class="btn btn-ghost btn-wide" data-logout>${L('Se déconnecter')}</button>` : `<button class="btn btn-ghost btn-wide" data-go="access">${L('Se connecter')}</button>`}
       <button class="btn btn-danger-soft btn-wide" data-delete-data>${L('Supprimer mes données NutriPilot')}</button>
       ${state.accessToken || state.accountToken ? `<button class="btn btn-danger-soft btn-wide" data-delete-account>${L('Supprimer mon compte')}</button>` : ''}
       <div class="fine center-fine">${L('La suppression du compte ou des données ne résilie pas l’abonnement : annulez-le dans les réglages de votre compte App Store ou Google Play.')}</div>
@@ -10292,12 +10301,16 @@ function bind() {
     if (button.dataset.requestCode !== undefined) return requestCode();
     if (button.dataset.verifyCode !== undefined) return verifyCode();
     if (button.dataset.logout !== undefined) {
-      state.premium = false;
-      state.accessToken = '';
-      state.premiumEmail = '';
-      state.subscriptionPlan = '';
+      const purchases = NativeBilling.email() && NativeBilling.started ? NativeBilling.plugin() : null;
+      Object.assign(state, { premium: false, accessToken: '', accountToken: '', premiumEmail: '', accountEmail: '', subscriptionPlan: '' });
+      clearTimeout(syncTimer);
+      syncRequested = false;
+      NativeBilling.pending = null;
+      afterSignIn = '';
+      try { sessionStorage.removeItem('np_after_signin'); } catch {}
       saveState(false);
-      return nav('app');
+      try { purchases?.logOut?.()?.catch?.(() => {}); } catch { /* Local sign-out works offline. */ }
+      return nav('access', { back: true });
     }
     if (button.dataset.export === 'meno') {
       const keys = Object.keys(state.menoLog || {}).sort();
