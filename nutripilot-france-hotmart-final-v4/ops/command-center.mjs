@@ -61,7 +61,7 @@ export async function provisionOperator(id, role, password) {
   }
   return { id, role, passwordHash: `${salt.toString('hex')}:${digest.toString('hex')}`, totp };
 }
-function configuredOperators(raw) {
+function configuredOperators(raw, { requireTotp = true } = {}) {
   try {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length < 1 || parsed.length > 20) return new Map();
@@ -69,7 +69,7 @@ function configuredOperators(raw) {
     for (const entry of parsed) {
       const match = /^([a-f0-9]{48}):([a-f0-9]{128})$/.exec(entry.passwordHash);
       const secret = decodeTotpSecret(entry.totp);
-      if (!/^[a-z0-9][a-z0-9_-]{2,47}$/.test(entry.id) || !Object.hasOwn(roles, entry.role) || !match || !secret || operators.has(entry.id)) return new Map();
+      if (!/^[a-z0-9][a-z0-9_-]{2,47}$/.test(entry.id) || !Object.hasOwn(roles, entry.role) || !match || (requireTotp && !secret) || operators.has(entry.id)) return new Map();
       operators.set(entry.id, { id: entry.id, role: entry.role, secret, salt: Buffer.from(match[1], 'hex'), digest: Buffer.from(match[2], 'hex'), revision: hash(`${entry.role}:${entry.passwordHash}:${entry.totp}`) });
     }
     return operators;
@@ -121,7 +121,19 @@ function compactAccount(row, identity) {
 const unavailable = reason => ({ value: null, reason });
 
 export function createCommandCenter({ env = process.env, mutate, readState, listAccounts, loadUser, loadInsights, loadApple, health, rateLimit, readJson, now = Date.now }) {
-  const operators = configuredOperators(env.NP_COMMAND_OPERATORS);
+  const ownerEmail = cleanText(env.NP_COMMAND_OWNER_EMAIL, 255).toLowerCase();
+  const passwordOnly = Boolean(ownerEmail);
+  const operators = configuredOperators(env.NP_COMMAND_OPERATORS, { requireTotp: !passwordOnly });
+  if (passwordOnly) {
+    const owner = operators.get('owner');
+    operators.clear();
+    if (emailPattern.test(ownerEmail) && ownerEmail.length <= 254 && owner?.role === 'super_admin') {
+      operators.set(owner.id, { ...owner, revision: hash(`password:${ownerEmail}:${owner.revision}`) });
+    }
+  }
+  const loginMode = passwordOnly ? 'password' : 'totp';
+  const signInError = { error: 'sign_in', loginMode };
+  const sessionDetails = actor => ({ role: actor.role, permissions: roles[actor.role], loginMode });
   const production = env.NODE_ENV === 'production';
   const origin = env.NP_COMMAND_ORIGIN;
   let configuredOrigin;
@@ -163,30 +175,33 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
     const address = req.socket?.remoteAddress || 'unknown';
     if (!await rateLimit('command:global', 80, LOGIN_WINDOW) || !await rateLimit('command:network:' + address, 35, LOGIN_WINDOW)) return reply(res, 429, { error: 'rate' });
     const input = await readJson(req, 4096);
-    const id = cleanText(input.id, 48).toLowerCase();
+    const identity = cleanText(input.id, passwordOnly ? 255 : 48).toLowerCase();
+    const id = passwordOnly ? (identity === ownerEmail ? 'owner' : '') : identity;
     const password = typeof input.password === 'string' && input.password.length <= 256 ? input.password : '';
-    const code = cleanText(input.code, 8);
     if (!await rateLimit('command:operator:' + id, 8, LOGIN_WINDOW)) return reply(res, 429, { error: 'rate' });
     const actor = operators.get(id);
     const digest = await scrypt(password, actor?.salt || dummySalt, 64);
+    const passwordMatches = equal(digest, actor?.digest || dummyDigest) && Boolean(actor);
+    const code = cleanText(input.code, 8);
     const step = Math.floor(now() / 30000);
-    const matchedStep = actor && /^\d{6}$/.test(code) && [step, step - 1, step + 1].find(candidate => equal(Buffer.from(code), Buffer.from(totpAt(actor.secret, candidate))));
+    const matchedStep = !passwordOnly && actor && /^\d{6}$/.test(code) && [step, step - 1, step + 1].find(candidate => equal(Buffer.from(code), Buffer.from(totpAt(actor.secret, candidate))));
     const raw = crypto.randomBytes(32).toString('base64url');
     const result = await mutate(state => {
       state.used ||= {};
       state.sessions ||= {};
       state.sessions = Object.fromEntries(Object.entries(state.sessions).filter(([, session]) => session.exp > now()));
-      if (!equal(digest, actor?.digest || dummyDigest) || !matchedStep || (state.used[id] || 0) >= matchedStep || Object.keys(state.sessions).length >= 100) {
+      const secondFactorMatches = passwordOnly || (matchedStep && (state.used[id] || 0) < matchedStep);
+      if (!passwordMatches || !secondFactorMatches || Object.keys(state.sessions).length >= 100) {
         audit(state, 'login_denied');
         return false;
       }
-      state.used[id] = matchedStep;
+      if (!passwordOnly) state.used[id] = matchedStep;
       state.sessions[hash(raw)] = { id, revision: actor.revision, exp: now() + SESSION_MS };
       audit(state, 'login', actor);
       return true;
     });
-    if (!result) return reply(res, 401, { error: 'sign_in' });
-    return reply(res, 200, { role: actor.role, permissions: roles[actor.role] }, { 'Set-Cookie': makeCookie(raw, SESSION_MS / 1000) });
+    if (!result) return reply(res, 401, signInError);
+    return reply(res, 200, sessionDetails(actor), { 'Set-Cookie': makeCookie(raw, SESSION_MS / 1000) });
   }
   const permission = (actor, key) => roles[actor.role].includes(key);
   const record = (event, actor) => mutate(state => audit(state, event, actor));
@@ -272,7 +287,7 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
     try {
       if (action === 'session' && method === 'POST') { await login(req, res); return true; }
       const session = await getSession(req);
-      if (!session) return reply(res, 401, { error: 'sign_in' }), true;
+      if (!session) return reply(res, 401, signInError), true;
       const { actor, key } = session;
       if (!await rateLimit('command:session:' + key, 120, 60000)) return reply(res, 429, { error: 'rate' }), true;
       if (action === 'logout' && method === 'POST') {
@@ -281,7 +296,7 @@ export function createCommandCenter({ env = process.env, mutate, readState, list
       }
       const usersAction = action === 'users' || action === 'users/export';
       if (method !== (usersAction ? 'POST' : 'GET')) return reply(res, 405, { error: 'method' }), true;
-      if (action === 'session') return reply(res, 200, { role: actor.role, permissions: roles[actor.role] }), true;
+      if (action === 'session') return reply(res, 200, sessionDetails(actor)), true;
       const required = { users: 'users', 'users/export': 'export', health: 'operations', audit: 'audit' }[action];
       if (required && !permission(actor, required)) return reply(res, 403, { error: 'permission' }), true;
       const params = usersAction
