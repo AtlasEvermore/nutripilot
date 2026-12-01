@@ -3769,7 +3769,7 @@ html.cosmos[data-appearance=day] .mission-reload .space-bg{display:none}
   .mission-reload .mx-head .head-actions{grid-row:2;grid-column:1/-1;justify-self:center}
   .mission-reload .mx-head .workspace-command{grid-row:1;grid-column:3}
 }
-@container (max-width:260px){
+@container (max-width:290px){
   .nexus .nx-stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 4px;aspect-ratio:auto;margin-block-start:16px}
   .nexus :is(.nx-web,.nx-core){display:none}
   .mission-reload .nexus .nx-node{position:static;transform:none;animation:none;width:100%;min-height:58px;justify-content:start}
