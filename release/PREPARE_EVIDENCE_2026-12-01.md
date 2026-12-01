@@ -1,0 +1,6 @@
+# Evidência para ativar o Command Center — 01/12/2026
+
+Revisão em produção `fa89f96ed88ef5f3f283369bebad37d0be810e53`. Esta etapa mantém o código da revisão e prepara a configuração administrativa do serviço.
+
+- Backup independente às `2026-12-01T12:38:27Z`. O proprietário autorizou a cópia criptografada e o download para o computador dele. O console do Railway mostrou o arquivo criptografado e a chave de recuperação em arquivos separados. O comando `backup-cli.mjs create` valida a autenticação e integridade do conteúdo antes de gravar o arquivo. Os downloads foram acionados na sessão do proprietário, que confirmou o recebimento. O hash da cópia no computador não foi conferido.
+- As variáveis administrativas `NP_COMMAND_OPERATORS` e `NP_COMMAND_ORIGIN` estavam ausentes no serviço de produção. Nenhum valor secreto foi coletado. Ativação e teste autenticado ainda pendentes.
