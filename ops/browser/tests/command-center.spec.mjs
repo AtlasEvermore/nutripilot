@@ -7,10 +7,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { decodeTotpSecret, provisionOperator, totpAt } from '../../../nutripilot-france-hotmart-final-v4/ops/command-center.mjs';
 
-test('Admin dashboard signs in with MFA, searches accounts, exports Excel, switches appearance and signs out', async ({page})=>{
+for (const method of ['MFA', 'owner email']) test(`Admin dashboard signs in with ${method}, searches accounts, exports Excel, switches appearance and signs out`, async ({page})=>{
   const dir = await mkdtemp(path.join(os.tmpdir(),'np-command-browser-'));
   const password='synthetic-browser-command-password';
-  const operator=await provisionOperator('browser-owner','super_admin',password);
+  const ownerEmail=method==='owner email' ? 'dashboard-owner@example.test' : '';
+  const operator=await provisionOperator(ownerEmail ? 'owner' : 'browser-owner','super_admin',password);
   const socket=net.createServer();
   socket.listen(0,'127.0.0.1');
   await once(socket,'listening');
@@ -24,7 +25,7 @@ test('Admin dashboard signs in with MFA, searches accounts, exports Excel, switc
   const child=spawn(process.execPath,['server.mjs'],{cwd:appRoot,stdio:'ignore',env:{...process.env,
     NODE_ENV:'test',STORAGE_BACKEND:'files',PORT:String(port),DATA_DIR:dir,APP_URL:origin,
     ACCESS_TOKEN_SECRET:'isolated-browser-admin-secret-never-production',NP_COMMAND_ORIGIN:origin,
-    NP_COMMAND_OPERATORS:JSON.stringify([operator]),AI_ENABLED:'false',FX_URL:'http://127.0.0.1:1',
+    NP_COMMAND_OPERATORS:JSON.stringify([operator]),NP_COMMAND_OWNER_EMAIL:ownerEmail,AI_ENABLED:'false',FX_URL:'http://127.0.0.1:1',
     BACKUP_ENCRYPTION_KEY:'',RESEND_API_KEY:'',RESEND_FROM:'',
   }});
   test.setTimeout(60000);
@@ -33,9 +34,11 @@ test('Admin dashboard signs in with MFA, searches accounts, exports Excel, switc
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.goto(origin+'/command-center');
     await expect(page.getByRole('heading',{name:'Acesso administrativo'})).toBeVisible();
-    await page.getByLabel('Identificador').fill(operator.id);
+    await page.getByLabel(ownerEmail ? 'E-mail' : 'Identificador',{exact:true}).fill(ownerEmail || operator.id);
     await page.getByLabel('Senha').fill(password);
-    await page.getByLabel('Código do autenticador').fill(totpAt(decodeTotpSecret(operator.totp),Math.floor(Date.now()/30000)));
+    const authenticator=page.getByLabel('Código do autenticador');
+    if (ownerEmail) await expect(authenticator).toHaveCount(0);
+    else await authenticator.fill(totpAt(decodeTotpSecret(operator.totp),Math.floor(Date.now()/30000)));
     await page.getByRole('button',{name:'Entrar',exact:true}).click();
     await expect(page.getByRole('heading',{name:'Visão executiva'})).toBeVisible();
     await expect(page.getByRole('heading',{name:'Cadastros verificados'})).toBeVisible();
