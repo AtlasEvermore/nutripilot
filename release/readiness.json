@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "3a2f99a0a0a0bac912e4261488ca41310bf59d8c",
+  "applicationTree": "22ffc3d7a176408732501b892a2de30707e5450e",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T17:00:52Z",
+        "verifiedAt": "2026-12-01T17:31:45Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 3a2f99a0a0a0bac912e4261488ca41310bf59d8c (avaliação completa de Treino e Nutrição, somente interface): npm run check, npm test e testes de navegador do app aprovados, incluindo o novo fluxo de avaliação."
+          "release/PREPARE_EVIDENCE_2026-12-01.md: árvore 22ffc3d7a176408732501b892a2de30707e5450e (avaliação personalizada / anamnese, somente interface): npm run check, npm test e testes de navegador do app aprovados."
         ]
       },
       "expiry_alert": {

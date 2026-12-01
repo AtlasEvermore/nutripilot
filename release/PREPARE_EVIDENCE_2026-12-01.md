@@ -8,3 +8,4 @@ Revisão em produção `fa89f96ed88ef5f3f283369bebad37d0be810e53`. Esta etapa ma
 - 2026-12-01T14:25:17Z: modo dia com superfícies claras e texto escuro em todas as telas (somente interface, aprovado pelo proprietário). Árvore `339dd62cd2a85861571da723749a2391aba1db80`.
 - 2026-12-01T14:39:31Z: cabeçalho do modo dia alinhado à área segura do iOS. Árvore `d208c7a1c087fdd5094afe9e668b8a3b66b22ec5`.
 - 2026-12-01T17:00:52Z: avaliação completa de Treino e Nutrição (somente interface, aguarda aprovação do proprietário). Árvore `3a2f99a0a0a0bac912e4261488ca41310bf59d8c`.
+- 2026-12-01T17:31:45Z: avaliação personalizada salva como anamnese, sem repetir o questionário inicial (aguarda aprovação). Árvore `22ffc3d7a176408732501b892a2de30707e5450e`.
