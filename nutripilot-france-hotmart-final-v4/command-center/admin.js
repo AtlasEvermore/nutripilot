@@ -14,6 +14,9 @@ const copy = {
   operations: ['Operações', 'Operations'],
   signIn: ['Acesso administrativo', 'Administrator sign-in'],
   signInDetail: ['Use sua conta administrativa e o código do aplicativo autenticador.', 'Use your administrator account and the code from your authenticator app.'],
+  ownerSignInDetail: ['Entre com seu e-mail e sua senha.', 'Sign in with your email and password.'],
+  ownerEmail: ['E-mail', 'Email'],
+  ownerSignInError: ['E-mail ou senha inválidos.', 'Invalid email or password.'],
   id: ['Identificador', 'Operator ID'], password: ['Senha', 'Password'], code: ['Código do autenticador', 'Authenticator code'],
   enter: ['Entrar', 'Sign in'], logout: ['Sair', 'Sign out'], loading: ['Carregando…', 'Loading…'],
   disabled: ['O acesso administrativo ainda está desativado neste ambiente.', 'Administrator access is disabled in this environment.'],
@@ -79,6 +82,7 @@ const read = (key, fallback) => { try { return localStorage.getItem(key) || fall
 const save = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
 let locale = read('np-command-lang', 'pt') === 'en' ? 'en' : 'pt';
 let theme = read('np-command-theme', 'dark') === 'light' ? 'light' : 'dark';
+let passwordOnly = false;
 let zone = 'America/Sao_Paulo';
 let page = 'title', session = null, rows = [], epoch = 0, updateTimer, collapsed = false;
 let filters = { period:'month30', from:'', to:'', q:'', status:'', language:'', sort:'registeredAt', direction:'desc', page:'1' };
@@ -103,13 +107,18 @@ async function request(path, body, raw = false) {
   const res = await fetch('/api/command-center/' + path, { ...options, cache:'no-store', credentials:'same-origin', signal:AbortSignal.timeout(16000) });
   if (!res.ok) {
     const info = await res.json().catch(() => ({}));
-    throw Object.assign(new Error(info.error || 'unavailable'), { status:res.status });
+    throw Object.assign(new Error(info.error || 'unavailable'), { status:res.status, loginMode:info.loginMode });
   }
   return raw ? res.blob() : res.json();
 }
 function loginView(error) {
   applyTheme();
-  mainRoot.innerHTML = `<main id="main" tabindex="-1" class="login-shell"><section class="login-intro">${brand()}<h1>NutriPilot<br>Command Center</h1><p>Intelligent Business &amp; Performance Management</p></section><section class="inset login-card"><div class="login-controls">${preferences()}</div><h2>${t('signIn')}</h2><p class="muted">${t('signInDetail')}</p><div id="login-feedback">${error ? notice(error,true) : ''}</div><form class="login-form" id="admin-login"><label>${t('id')}<input name="id" autocomplete="username" required maxlength="48" ${error==='disabled'?'disabled':''}></label><label>${t('password')}<input name="password" type="password" autocomplete="current-password" required maxlength="256" ${error==='disabled'?'disabled':''}></label><label>${t('code')}<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required ${error==='disabled'?'disabled':''}></label><button class="primary" ${error==='disabled'?'disabled':''}>${t('enter')}</button></form></section></main>`;
+  const id = passwordOnly
+    ? `<label>${t('ownerEmail')}<input name="id" type="email" autocomplete="username" required maxlength="254"></label>`
+    : `<label>${t('id')}<input name="id" autocomplete="username" required maxlength="48"></label>`;
+  const code = passwordOnly ? '' : `<label>${t('code')}<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>`;
+  const form = `<p class="muted">${t(passwordOnly ? 'ownerSignInDetail' : 'signInDetail')}</p><form class="login-form" id="admin-login">${id}<label>${t('password')}<input name="password" type="password" autocomplete="current-password" required maxlength="256"></label>${code}<button class="primary">${t('enter')}</button></form>`;
+  mainRoot.innerHTML = `<main id="main" tabindex="-1" class="login-shell"><section class="login-intro">${brand()}<h1>NutriPilot<br>Command Center</h1><p>Intelligent Business &amp; Performance Management</p></section><section class="inset login-card"><div class="login-controls">${preferences()}</div><h2>${t('signIn')}</h2><div id="login-feedback">${error ? notice(error,true) : ''}</div>${error==='disabled' ? '' : form}</section></main>`;
 }
 function shell() {
   applyTheme();
@@ -199,7 +208,7 @@ async function load() {
     feedback.innerHTML = '';
   } catch (error) {
     if (ticket !== epoch) return;
-    if (error.status===401) { session=null; loginView(); return; }
+    if (error.status===401) { session=null; passwordOnly=error.loginMode==='password'; loginView(); return; }
     result.replaceChildren();
     feedback.innerHTML = notice(copy[error.message] ? error.message : 'unavailable',true);
   } finally { result.removeAttribute('aria-busy'); }
@@ -215,14 +224,16 @@ mainRoot.addEventListener('submit', async event => {
   feedback.innerHTML = notice('loading');
   try {
     session = await request('session',Object.fromEntries(new FormData(form)));
+    passwordOnly = session.loginMode === 'password';
     form.reset();
     shell();
     document.getElementById('main').focus();
     await load();
   } catch (error) {
     form.elements.password.value = '';
-    form.elements.code.value = '';
-    feedback.innerHTML = notice(copy[error.message] ? error.message : 'unavailable',true);
+    if (form.elements.code) form.elements.code.value = '';
+    const message = passwordOnly && error.message === 'sign_in' ? 'ownerSignInError' : error.message;
+    feedback.innerHTML = notice(copy[message] ? message : 'unavailable',true);
     button.disabled = false;
     form.elements.password.focus();
   }
@@ -294,6 +305,10 @@ applyTheme();
 mainRoot.innerHTML = notice('loading');
 try {
   session=await request('session');
+  passwordOnly=session.loginMode==='password';
   shell();
   await load();
-} catch (error) { loginView(error.status===401 ? null : copy[error.message] ? error.message : 'unavailable'); }
+} catch (error) {
+  passwordOnly=error.loginMode==='password';
+  loginView(error.status===401 ? null : copy[error.message] ? error.message : 'unavailable');
+}
