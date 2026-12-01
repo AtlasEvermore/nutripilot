@@ -617,40 +617,46 @@ test('Day appearance remains across routes and reload and restores the original 
   expect(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor)).toBe(background);
 });
 
-test('Full assessment adjusts training and nutrition and lists every change', async ({ page }) => {
+test('Personalised assessment reuses the first questionnaire, adjusts the plan and saves the anamnesis', async ({ page }) => {
   test.setTimeout(60000);
   // UI-only scenario: the identity response is simulated, as in the workspace test.
-  await seed(page, 'pt', { premium: true, accessToken: 'synthetic-interface-only', subscriptionPlan: 'complete_annual', profile: { name: 'Browser Test', age: 35, height: 178, weight: 84, target: 78, goal: 'lose', sex: 'male', activity: 1.55, mealsPerDay: 3, dailyKcal: 2100, protein: 150, allergies: 'Aucun', goalSet: true } });
+  await seed(page, 'pt', { premium: true, accessToken: 'synthetic-interface-only', subscriptionPlan: 'complete_annual', profile: { name: 'Browser Test', age: 35, height: 178, weight: 84, target: 78, goal: 'lose', sex: 'male', activity: 1.55, mealsPerDay: 3, dailyKcal: 2100, protein: 150, allergies: 'lactose', cooking: '15-30 min', budget: 'standard', trainPlace: 'gym', trainLevel: 'advanced', trainDays: 3, sessionLength: 45, goalSet: true } });
   await page.route('**/api/access/status', r => r.fulfill({ status: 200, json: { premium: true, plan: 'complete_annual', email: 'interface@example.invalid' } }));
   await page.route('**/api/user/state', r => r.fulfill({ status: 200, json: { state: null } }));
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/#training');
   await page.locator('[data-assess="training"]').click();
   for (let i = 0; i < 7; i++) await page.locator('[data-as-v="no"]').click();
-  for (const v of ['strength', 'gt24', 'gym', '3', '45', 'ppl']) await page.locator(`[data-as-v="${v}"]`).click();
+  // Goal, experience, equipment, days and session length come from the first questionnaire.
+  await page.locator('[data-as-v="ppl"]').click();
   await page.locator('[data-as-m="knee"]').click(); await page.locator('[data-as-next]').click();
   await page.locator('[data-as-m="none"]').click(); await page.locator('[data-as-next]').click();
   await page.locator('#as-kg').fill('80'); await page.locator('#as-reps').fill('8'); await page.locator('[data-as-next]').click();
   await page.locator('[data-as-skip]').click(); await page.locator('[data-as-skip]').click();
   await page.locator('[data-as-v="1-2"]').click();
-  await expect(page.locator('.assess-changes li')).not.toHaveCount(0);
   await expect(page.locator('.assess-changes')).toContainText('72,5 kg');
-  const training = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('nutripilot_v7')); const program = s.customPrograms.find((x) => x.id === s.workoutProgram); return { loads: s.startLoads, days: s.trainingWeekdays, ex: program.sessions.flatMap((x) => x.ex.map((e) => e[0])) }; });
+  const training = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('nutripilot_v7')); const program = s.customPrograms.find((x) => x.id === s.workoutProgram); return { loads: s.startLoads, days: s.trainingWeekdays, saved: s.anamnesis.training, ex: program.sessions.flatMap((x) => x.ex.map((e) => e[0])) }; });
   expect(training.loads.bench).toBe(72.5);
   expect(training.days).toEqual([1, 3, 5]);
+  expect(training.saved.fromMain).toEqual(['goal', 'exp', 'equip', 'days', 'time']);
+  expect(training.saved.a.parq0).toBe('no');
   expect(training.ex.some((id) => ['lunge', 'split-squat', 'step-up', 'leg-ext'].includes(id))).toBe(false);
   await page.locator('[data-as-finish]').click();
+  await page.locator('[data-assess-review="training"]').click();
+  await expect(page.locator('.assess-answers li')).not.toHaveCount(0);
   await page.goto('/#program');
   await page.locator('[data-assess="nutrition"]').click();
-  for (let i = 0; i < 18; i++) await page.locator('.options [data-as-v]').first().click();
-  await page.locator('[data-as-m="lactose"]').click(); await page.locator('[data-as-next]').click();
+  // Allergies, budget and cooking time come from the first questionnaire.
   await page.locator('[data-as-m="mushrooms"]').click(); await page.locator('[data-as-next]').click();
   await page.locator('[data-as-m="chicken"]').click(); await page.locator('[data-as-next]').click();
-  for (const v of ['economy', '<15 min', '08:00', '20:30', '3']) await page.locator(`[data-as-v="${v}"]`).click();
-  await expect(page.locator('.assess-changes')).toContainText('Lactose');
-  const nutrition = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('nutripilot_v7')); const meals = s.weekPlan.flatMap((d) => d.meals); return { mpd: s.profile.mealsPerDay, out: meals.filter((m) => m.restaurant).length, mushrooms: meals.some((m) => (m.ingredients || []).some((i) => i.name === 'Champignons')) }; });
-  expect(nutrition.mpd).toBe(4);
+  for (const v of ['08:00', '20:30', '19:30', 'low', '3']) await page.locator(`[data-as-v="${v}"]`).click();
+  await expect(page.locator('.assess-changes')).toContainText('19:30');
+  const nutrition = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('nutripilot_v7')); const meals = s.weekPlan.flatMap((d) => d.meals); return { allergies: s.profile.allergies, out: meals.filter((m) => m.restaurant).length, water: s.waterGoal, mushrooms: meals.some((m) => (m.ingredients || []).some((i) => i.name === 'Champignons')) }; });
+  expect(nutrition.allergies).toBe('lactose');
   expect(nutrition.out).toBe(3);
+  expect(nutrition.water).toBe(3000);
   expect(nutrition.mushrooms).toBe(false);
+  await page.goto('/#profile');
+  await expect(page.locator('.pf-anamnesis [data-assess-review]')).toHaveCount(2);
   expect(errors).toEqual([]);
 });

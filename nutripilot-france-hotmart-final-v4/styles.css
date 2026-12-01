@@ -4503,3 +4503,8 @@ html.cosmos[data-appearance=day] .assess-changes small{color:#3a5668}
 html.cosmos[data-appearance=day] .assess-group{color:#0a6276}
 html.cosmos[data-appearance=day] .assess-caution{background:#fdecee;border-color:#e9a9b0;color:#4a1a22}
 html.cosmos[data-appearance=day] .assess-caution .ico{color:#a3283b}
+.assess-answers li small{font-size:13px;line-height:1.35}
+.assess-answers li b{font-size:15px}
+.assess-card.done>.ico:first-child{background:var(--cy,#5eead4);color:#06222a}
+.pf-anamnesis{display:grid;gap:10px;margin-bottom:6px}
+html.cosmos[data-appearance=day] .assess-card.done>.ico:first-child{background:#cfeef0;color:#0a5f73}
