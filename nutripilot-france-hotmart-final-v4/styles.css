@@ -4468,3 +4468,38 @@ html.cosmos[data-appearance=day] .plans-steps>span{color:#2c4a5c}
 html.cosmos[data-appearance=day] .plans-steps i{color:#2f5a08;border-color:#9fbccb}
 html.cosmos[data-appearance=day] .pl-txt b{filter:brightness(.8) saturate(1.1)}
 html.cosmos[data-appearance=day] :is(.app-head,.quantum-workspace .app-head){background:#cbd6e2!important}
+
+/* 27.0 Avaliação completa: entry card, one question per screen and the summary of changes. */
+.onboard.assess{grid-template-columns:1fr}
+.onboard.assess .onboard-main{max-width:640px;width:100%;margin:0 auto;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.assess-group{display:inline-block;margin-bottom:10px;font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--cy,#5eead4)}
+.assess .question h1{font-size:clamp(23px,6.2vw,31px);line-height:1.18;overflow-wrap:break-word;hyphens:manual;letter-spacing:-.01em}
+.assess-multi{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}
+.assess-multi .option{min-height:52px}
+.assess-lift{display:grid;gap:14px;margin-top:6px}
+.assess-lift label{display:grid;gap:6px;font-weight:700}
+.assess-lift .number-entry{max-width:100%}
+.assess-done .info-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:var(--lime,#c4fc7f);color:#10200a}
+.assess-done .info-icon .ico{width:28px;height:28px}
+.assess-changes{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
+.assess-changes li{display:grid;gap:4px;padding:13px 15px;border-radius:14px;border:1px solid rgba(148,201,233,.22);background:rgba(20,40,58,.55);overflow-wrap:anywhere}
+.assess-changes b{font-size:15px;line-height:1.35}
+.assess-changes small{font-size:13px;line-height:1.4;color:var(--muted,#a7bacb)}
+.assess-card{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;gap:12px;align-items:center;width:100%;margin:4px 0 14px;padding:14px;border-radius:18px;text-align:start;color:inherit;cursor:pointer;
+  background:linear-gradient(135deg,rgba(196,252,127,.16),rgba(94,234,212,.1));border:1px solid rgba(196,252,127,.45);min-height:64px}
+.assess-card>.ico:first-child{width:40px;height:40px;padding:9px;border-radius:12px;background:var(--lime,#c4fc7f);color:#10200a}
+.assess-card b{display:block;font-size:15px;line-height:1.3}
+.assess-card small{display:block;margin-top:3px;font-size:12.5px;line-height:1.4;opacity:.85}
+.assess-caution{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:rgba(255,181,186,.12);border:1px solid rgba(255,181,186,.4)}
+.assess-caution .ico{width:24px;height:24px;color:#ffb5ba}
+.assess-caution b{display:block}
+.assess-caution small{display:block;margin-top:2px;line-height:1.4}
+.plan-out{display:flex;gap:8px;align-items:flex-start;margin:8px 0 0;font-size:13px;line-height:1.45;opacity:.9}
+.plan-out .ico{flex:none;width:16px;height:16px;margin-top:2px}
+html.cosmos[data-appearance=day] .assess-card{background:linear-gradient(135deg,#eef9e2,#e2f4f3);border-color:#9fcf6a;color:#112a3b}
+html.cosmos[data-appearance=day] .assess-card>.ico:first-child{background:#bfea56;color:#142d0a}
+html.cosmos[data-appearance=day] .assess-changes li{background:#fff;border-color:#bfd5dd}
+html.cosmos[data-appearance=day] .assess-changes small{color:#3a5668}
+html.cosmos[data-appearance=day] .assess-group{color:#0a6276}
+html.cosmos[data-appearance=day] .assess-caution{background:#fdecee;border-color:#e9a9b0;color:#4a1a22}
+html.cosmos[data-appearance=day] .assess-caution .ico{color:#a3283b}
