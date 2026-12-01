@@ -581,8 +581,31 @@ test('Day appearance remains across routes and reload and restores the original 
   expect(header.x + header.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed','true');
+  const top = await page.locator('.app-head').evaluate(el => {
+    document.documentElement.classList.add('cap-ios');
+    document.documentElement.style.setProperty('--safe-area-inset-top', '12px');
+    const inset = getComputedStyle(document.body, '::before');
+    return { y: el.getBoundingClientRect().top, height: inset.height, color: inset.backgroundColor, opacity: inset.opacity, header: getComputedStyle(el).backgroundColor };
+  });
+  expect(top).toEqual({ y: 12, height: '12px', color: top.header, opacity: '1', header: 'rgb(203, 214, 226)' });
+
+  const initialViewport = page.viewportSize();
+  for (const [width,scale] of [[320,'1'],[390,'1.3'],[320,'1.3']]) {
+    await page.setViewportSize({width,height:initialViewport.height});
+    await html.evaluate((el,value)=>el.style.setProperty('--np-display-scale',value),scale);
+    const clipped = await page.locator('.mx-head .app-head-row > *, .nx-node, .mission-intro h1, .mission-launch button').evaluateAll(elements =>
+      elements.flatMap(el => {
+        const box = el.getBoundingClientRect();
+        const parent = el.closest('.nexus, .app-head, .mission-intro').getBoundingClientRect();
+        if (box.left >= parent.left - 1 && box.right <= parent.right + 1) return [];
+        return [{ className: el.className, text: el.textContent.trim(), left: box.left, right: box.right, parentLeft: parent.left, parentRight: parent.right }];
+      }));
+    expect(clipped, `Day layout at ${width}px and scale ${scale}`).toEqual([]);
+  }
+  await html.evaluate(el=>el.style.removeProperty('--np-display-scale'));
+  await page.setViewportSize(initialViewport);
   await expect(html).toHaveAttribute('data-appearance','day');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#ECF4F4');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#CBD6E2');
   await page.goto('/#app');
   await expect(page.locator('#mission-preview')).toBeVisible();
   expect(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor)).not.toBe(background);

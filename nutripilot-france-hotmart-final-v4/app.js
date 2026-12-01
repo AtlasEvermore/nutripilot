@@ -852,7 +852,7 @@ function applyAppearance(value) {
   const next = value === 'day' ? 'day' : 'night';
   document.documentElement.dataset.appearance = next;
   const color = document.querySelector('meta[name="theme-color"]');
-  if (color) color.content = next === 'day' ? '#ECF4F4' : '#04080A';
+  if (color) color.content = next === 'day' ? '#CBD6E2' : '#04080A';
   return next;
 }
 let appearance = 'night';
@@ -2875,8 +2875,10 @@ function updateNativeAppearance() {
   const status = capPlugin('StatusBar');
   if (!status) return;
   const day = appearance === 'day';
-  status.setStyle?.({ style: day ? 'LIGHT' : 'DARK' })?.catch?.(() => {});
-  if (nativePlatform() === 'android') status.setBackgroundColor?.({ color: day ? '#ECF4F4' : '#04080A' })?.catch?.(() => {});
+  const android = nativePlatform() === 'android';
+  // iOS keeps the native, dark status-bar background outside the WebView.
+  status.setStyle?.({ style: android && day ? 'LIGHT' : 'DARK' })?.catch?.(() => {});
+  if (android) status.setBackgroundColor?.({ color: day ? '#CBD6E2' : '#04080A' })?.catch?.(() => {});
 }
 
 function nativeKitStart() {
