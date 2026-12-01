@@ -3752,6 +3752,7 @@ html.cosmos[data-appearance=day] .mission-reload .space-bg{display:none}
 .mission-reload .mission-launch{flex-wrap:wrap}
 .mission-reload .mission-launch > button{min-width:0;max-width:100%;white-space:normal}
 .mission-reload .mx-head,.mission-reload .nexus{container-type:inline-size}
+.mission-reload .nexus .nx-node{width:min(84px,26cqi)}
 .mission-reload .mx-head .logo{min-width:0}
 .mission-reload .mx-head .logo svg{flex-shrink:0}
 
@@ -3771,6 +3772,6 @@ html.cosmos[data-appearance=day] .mission-reload .space-bg{display:none}
 @container (max-width:260px){
   .nexus .nx-stage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 4px;aspect-ratio:auto;margin-block-start:16px}
   .nexus :is(.nx-web,.nx-core){display:none}
-  .nexus .nx-node{position:static;transform:none;animation:none;width:100%;min-height:58px;justify-content:start}
+  .mission-reload .nexus .nx-node{position:static;transform:none;animation:none;width:100%;min-height:58px;justify-content:start}
   .nexus .nx-node small{max-width:100%;overflow-wrap:anywhere}
 }
