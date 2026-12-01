@@ -3684,3 +3684,42 @@ html.cosmos[data-appearance=day] .gp .gp-step{color:#224b60;background:#d8edf2;b
 html.cosmos[data-appearance=day] .gp .gp-result :is(small,b,em){color:#e9f8fc}
 html.cosmos[data-appearance=day] :is(.mx-tracks h2,.mx-final h2){color:#15364c}
 html.cosmos[data-appearance=day] .mt-chips button{color:#163a50;background:#f4fafc;border-color:#abccd8}
+
+/* The two preferences sit together in the main header and keep a full touch target. */
+.appearance-controls{display:flex;align-items:center;gap:5px;flex:none}
+.appearance-controls .lang-chip,.appearance-controls .appearance-toggle{
+  display:inline-flex;align-items:center;justify-content:center;min-width:44px;height:44px;
+  padding:0 7px;border-radius:12px;gap:4px;color:#eaf8ff;background:#142939;border:1px solid #365568;
+}
+.appearance-controls .lang-chip{font-size:12px;font-weight:700}
+.appearance-controls .lang-chip span{font-size:15px}
+.appearance-controls .appearance-toggle .ico{width:19px;height:19px}
+html.cosmos[data-appearance=day] .app-head .appearance-controls :is(.lang-chip,.appearance-toggle){
+  background:#e6f4f4;color:#164759;border-color:#9bbfc9;
+}
+.mx-preview-options .mg-item{align-items:center;min-height:64px;padding:10px;touch-action:manipulation}
+.mx-preview-options .mg-copy{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.mx-preview-options .mg-copy b{line-height:1.25}
+.mx-preview-options .mg-copy small{line-height:1.4}
+.mx-preview-options .mg-item[aria-pressed=true]{background:#25435a}
+html.cosmos[data-appearance=day] .mx-preview-options .mg-copy b{color:#122c3b}
+html.cosmos[data-appearance=day] .mx-preview-options .mg-copy small{color:#315769}
+html.cosmos[data-appearance=day] .mx-preview-options .mg-item[aria-pressed=true]{background:#d4ede4;border-color:#3d8975}
+@media(max-width:540px){
+  .mission-reload .mx-preview-options{padding:12px;gap:8px}
+  .mission-selector button{white-space:normal;overflow-wrap:anywhere}
+  .mission-reload .app-head-row,.hub .app-head-row{gap:6px}
+}
+@media(max-width:360px){
+  :is(.mission-reload,.hub) .app-head-row .logo{min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
+@media(pointer:coarse){
+  html.cosmos::after,.space-bg .st,.space-bg .blob{animation:none!important}
+  .space-bg .blob{display:none}
+  html.cosmos .app-head,html.cosmos .bottom-nav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  html.cosmos:not([data-appearance=day]) .app-head{background:#0b1822!important}
+  html.cosmos:not([data-appearance=day]) .bottom-nav{background:#102532!important}
+  html.cosmos[data-appearance=day] :is(.app-head,.bottom-nav){background:#f2fbfc!important}
+}
+.hello-top{flex-wrap:wrap;gap:8px}
+.hello-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}

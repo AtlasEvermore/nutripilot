@@ -1813,6 +1813,24 @@ function langChip() {
   const cur = LANGS.find((x) => x[0] === lang()) || LANGS[0];
   return `<button class="lang-chip" data-go="lang" aria-label="${L('Langue')}"><span>${cur[2]}</span>${esc(cur[0].toUpperCase())}</button>`;
 }
+function appearanceControls() {
+  const day = appearance === 'day';
+  return `<div class="appearance-controls">${langChip()}<button class="icon-btn appearance-toggle" type="button" data-toggle-appearance aria-label="${esc(L('Mode clair'))}" aria-pressed="${day}" title="${esc(L(day ? 'Mode sombre' : 'Mode clair'))}">${icon(day ? 'sun' : 'moon')}</button></div>`;
+}
+function updateAppearance(value) {
+  appearance = applyAppearance(value);
+  try { localStorage.setItem(THEME_KEY, appearance); } catch {}
+  const day = appearance === 'day';
+  const toggle = app.querySelector('[data-toggle-appearance]');
+  if (toggle) {
+    toggle.setAttribute('aria-pressed', String(day));
+    toggle.title = L(day ? 'Mode sombre' : 'Mode clair');
+    toggle.innerHTML = icon(day ? 'sun' : 'moon');
+  }
+  const field = app.querySelector('select[data-appearance]');
+  if (field) field.value = appearance;
+  updateNativeAppearance();
+}
 function langScreen() {
   const current = pendingLang || state.lang || detectLang();
   prefetchDict(current);
@@ -1975,6 +1993,7 @@ function holoBody() {
 function initHolo() {
   if (HOLO) { cancelAnimationFrame(HOLO.raf); HOLO.ro?.disconnect(); HOLO = null; }
   const host = app.querySelector('[data-holo]'); if (!host) return;
+  if (AURA_LITE) { host.classList.add('hx-off'); return; }
   const canvas = host.querySelector('canvas');
   let gl = null; try { gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: false }); } catch {}
   if (!gl) { host.classList.add('hx-off'); return; }
@@ -2187,7 +2206,7 @@ function helloScreen() {
   const title = f ? f.title : 'Vous n’avez pas besoin d’un régime de plus. Vous avez besoin d’un système.';
   const sub = f ? f.sub : 'Des régimes qui ne tiennent pas, des entraînements abandonnés, des nuits trop courtes, la ménopause qui change tout. Le problème n’a jamais été vous : il manquait que tout fonctionne ensemble. NutriPilot est l’écosystème santé qui relie alimentation, recettes, scanner, entraînement, ménopause 40+, vitamines, compléments, sommeil et coach en un seul endroit.';
   return `<div class="hello ${f ? f.tone : ''}">
-    <div class="hello-top">${logo()}${loginLink('Se connecter')}</div>
+    <div class="hello-top">${logo()}<div class="hello-top-actions">${appearanceControls()}${loginLink('Se connecter')}</div></div>
     ${storyHero(fk)}
     <div class="hello-copy">
       ${f ? `<span class="hello-kicker">${icon(f.ico)} ${L(f.kicker)}</span>` : ''}
@@ -2659,7 +2678,8 @@ const modTitle = (m) => L(m.title || m.name);
 function moduleArtwork(m) {
   if (!MODULES.some((item) => item.id === m.id)) return '';
   const photo = ['nutrition', 'recipes', 'scanner', 'training', 'menopause', 'sleep', 'nutrients', 'supplements'].includes(m.id);
-  return `<span class="module-art" aria-hidden="true"><img src="/artwork/${m.id}.${photo ? 'webp' : 'svg'}" width="${photo ? 600 : 480}" height="${photo ? 600 : 240}" alt="" loading="lazy" decoding="async"></span>`;
+  const revision = ['nutrition', 'nutrients'].includes(m.id) ? '?v=2' : '';
+  return `<span class="module-art" aria-hidden="true"><img src="/artwork/${m.id}.${photo ? 'webp' : 'svg'}${revision}" width="${photo ? 600 : 480}" height="${photo ? 600 : 240}" alt="" loading="lazy" decoding="async"></span>`;
 }
 const MODULE_ROUTES = {
   program: 'nutrition', diary: 'nutrition', targets: 'nutrition', shopping: 'nutrition', planner: 'nutrition', guides: 'nutrition', insights: 'nutrition',
@@ -2851,13 +2871,20 @@ async function saveFile(content, name, type) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
 }
+function updateNativeAppearance() {
+  const status = capPlugin('StatusBar');
+  if (!status) return;
+  const day = appearance === 'day';
+  status.setStyle?.({ style: day ? 'LIGHT' : 'DARK' })?.catch?.(() => {});
+  if (nativePlatform() === 'android') status.setBackgroundColor?.({ color: day ? '#ECF4F4' : '#04080A' })?.catch?.(() => {});
+}
+
 function nativeKitStart() {
   const plat = nativePlatform();
   if (!plat) return;
   document.documentElement.classList.add(`cap-${plat}`);
   window.NutriPilotNative = Object.assign(window.NutriPilotNative || {}, { scheduleReminders: scheduleNativeReminders });
-  // Space theme: light status bar text on the dark app (no new store build needed).
-  try { capPlugin('StatusBar')?.setStyle?.({ style: 'DARK' }); capPlugin('StatusBar')?.setBackgroundColor?.({ color: '#04080A' }); } catch {}
+  updateNativeAppearance();
   // Day-by-day reminders are planned 7 days ahead: refresh them at each start (no permission prompt here).
   setTimeout(async () => { try { const perm = await capPlugin('LocalNotifications')?.checkPermissions(); if (perm?.display === 'granted') cpRescheduleReminders(); } catch {} }, 3000);
   // Android hardware back: close the open sheet first, then go back, then leave the app from the home screen.
@@ -5026,12 +5053,13 @@ function orbitGauge(p) {
 // Ripples where the finger lands, a light that follows the pointer on cards, sections that appear as
 // you scroll. Everything is skipped with "reduce motion", and continuous effects stop on modest phones.
 const AURA_REDUCED = matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-// Safari reports few logical cores even on fast iPhones, so only clearly weak devices get the lite mode.
-const AURA_LITE = AURA_REDUCED || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) || (navigator.deviceMemory && navigator.deviceMemory <= 2);
+// Touch-first devices use the static effects, independent of what hardware WebKit reports.
+const AURA_TOUCH = matchMedia?.('(pointer: coarse)').matches;
+const AURA_LITE = AURA_REDUCED || AURA_TOUCH || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 document.documentElement.classList.add('aura', 'cosmos', ...(AURA_LITE ? ['aura-lite'] : []));
 const AURA_TAP = '.btn, .md-act, .cp-chip, .nav-btn, .mx-meal, .icon-btn, .mt-chips button, .chip-retry, .app-icon, .mini-card, .plan-option';
 document.addEventListener('pointerdown', (event) => {
-  if (AURA_REDUCED) return;
+  if (AURA_LITE || event.pointerType === 'touch') return;
   const el = event.target.closest?.(AURA_TAP);
   if (!el || el.disabled) return;
   const r = el.getBoundingClientRect();
@@ -5055,7 +5083,7 @@ if (!AURA_LITE && matchMedia?.('(pointer: fine)').matches) {
 }
 let auraObserver = null;
 function auraAfterRender() {
-  if (AURA_REDUCED || !('IntersectionObserver' in window)) return;
+  if (AURA_LITE || !('IntersectionObserver' in window)) return;
   auraObserver?.disconnect();
   auraObserver = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('aura-in'); auraObserver.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
   // Keep goal buttons stationary when scrolling to them with touch, pointer or keyboard.
@@ -5163,7 +5191,7 @@ function missionScreen() {
   const name = p.name ? esc(p.name) : '';
   return `<div class="mobile-app space mission-reload">
     <div class="space-bg" aria-hidden="true"><i class="st s1"></i><i class="st s2"></i><i class="st s3"></i><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
-    <header class="app-head mx-head"><div class="app-head-row"><button class="icon-btn menu-btn" data-drawer aria-label="${L('Menu')}">${icon('menu')}</button>${logo()}<div class="head-actions"><button class="icon-btn" data-go="lang" aria-label="Language">${(LANGS.find((x) => x[0] === lang()) || [])[2] || '🌐'}</button></div></div></header>
+    <header class="app-head mx-head"><div class="app-head-row"><button class="icon-btn menu-btn" data-drawer aria-label="${L('Menu')}">${icon('menu')}</button>${logo()}<div class="head-actions">${appearanceControls()}</div></div></header>
     <div class="screen mx">
       ${nexusHub()}
       ${missionControl()}
@@ -5182,7 +5210,7 @@ function missionScreen() {
       </section>
 
       <section class="mx-card mx-grid mx-preview-options" aria-label="${L('Tous vos espaces')}">
-        ${MODULES.filter(m => !HOME_PREVIEW_TABS.includes(m.id)).map(m => `<button class="mg-item ${m.tone}" data-mission-focus="${m.id}" aria-pressed="${missionFocus === m.id}">${moduleArtwork(m)}<span><b>${L(m.name)}</b><small>${L(m.sub, v)}</small></span>${icon('chevron')}</button>`).join('')}
+        ${MODULES.filter(m => !HOME_PREVIEW_TABS.includes(m.id)).map(m => `<button class="mg-item ${m.tone}" data-mission-focus="${m.id}" aria-pressed="${missionFocus === m.id}">${moduleArtwork(m)}<span class="mg-copy"><b>${L(m.name)}</b><small>${L(m.sub, v)}</small></span>${icon('chevron')}</button>`).join('')}
       </section>
 
       <section class="mx-tracks">
@@ -5714,7 +5742,7 @@ function hubScreen() {
   if (fFirst) explore.sort((a, b) => (b[0] === fFirst) - (a[0] === fFirst));
   const trialBox = '';
   return `<div class="mobile-app hub">
-    <header class="app-head"><div class="app-head-row"><button class="icon-btn menu-btn" data-drawer aria-label="${L('Menu')}">${icon('menu')}</button>${logo()}<div class="head-actions"><button class="icon-btn" data-go="lang" aria-label="Language">${LANGS.find((x) => x[0] === lang())?.[2] || '🌐'}</button></div></div></header>
+    <header class="app-head"><div class="app-head-row"><button class="icon-btn menu-btn" data-drawer aria-label="${L('Menu')}">${icon('menu')}</button>${logo()}<div class="head-actions">${appearanceControls()}</div></div></header>
     <div class="screen">
       ${trialBox}
       <section class="hub-hero">
@@ -5755,7 +5783,7 @@ function hubScreen() {
 // 3D depth on showcases and the member card: follows the finger / mouse, and the phone's tilt when allowed.
 let tiltBound = false;
 function bindTilt() {
-  if (tiltBound || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (tiltBound || AURA_LITE) return;
   tiltBound = true;
   const apply = (x, y) => document.querySelectorAll('[data-tilt]').forEach((el) => { el.style.setProperty('--ry', `${(x * 14).toFixed(2)}deg`); el.style.setProperty('--rx', `${(-y * 10).toFixed(2)}deg`); });
   window.addEventListener('pointermove', (e) => {
@@ -9449,8 +9477,7 @@ function bind() {
   app.onchange = (event) => {
     const el = event.target;
     if (el.matches('[data-appearance]')) {
-      appearance = applyAppearance(el.value);
-      try { localStorage.setItem(THEME_KEY, appearance); } catch {}
+      updateAppearance(el.value);
       return;
     }
     if (el.matches('[data-display-scale]')) {
@@ -9497,6 +9524,7 @@ function bind() {
     if (fold) { tqOpen = !fold.parentElement.open; return; }
     const button = event.target.closest('button, [role="button"]');
     if (!button) return;
+    if (button.hasAttribute('data-toggle-appearance')) return updateAppearance(appearance === 'day' ? 'night' : 'day');
 
     if (button.dataset.discoveryFilter !== undefined) {
       const value = button.dataset.discoveryFilter;
@@ -9522,16 +9550,22 @@ function bind() {
     if (button.hasAttribute('data-mission-focus')) {
       const value = button.dataset.missionFocus;
       if (!moduleById(value)) return;
-      missionFocus = value;
-      const y = scrollY;
-      const source = button.closest('.mission-selector') ? '.mission-selector' : '.mx-preview-options';
-      render();
-      scrollTo({ top: y, behavior: 'instant' });
-      if (source === '.mx-preview-options') {
-        $('#mission-preview')?.focus({ preventScroll: true });
-        $('#mission-preview')?.scrollIntoView({ block: 'start', behavior: AURA_REDUCED ? 'instant' : 'smooth' });
+      const fromList = Boolean(button.closest('.mx-preview-options'));
+      if (missionFocus !== value) {
+        missionFocus = value;
+        const profile = state.profile || {};
+        $('.mission-control').outerHTML = missionControl();
+        $('#mission-preview').outerHTML = missionPreview(profile, missionDay(profile));
+        $$('.mx-preview-options [data-mission-focus]').forEach((item) => {
+          item.setAttribute('aria-pressed', String(item.dataset.missionFocus === value));
+        });
+      }
+      if (fromList) {
+        const panel = $('#mission-preview');
+        panel.focus({ preventScroll: true });
+        panel.scrollIntoView({ block: 'start', behavior: AURA_LITE ? 'instant' : 'smooth' });
       } else {
-        const choice = app.querySelector(`${source} [data-mission-focus="${value}"]`);
+        const choice = app.querySelector(`.mission-selector [data-mission-focus="${value}"]`);
         choice?.focus({ preventScroll: true });
         const bounds = choice?.getBoundingClientRect();
         const dock = app.querySelector('.bottom-nav')?.getBoundingClientRect();

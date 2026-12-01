@@ -308,7 +308,13 @@ test('Meal scenario previews preserve records until explicitly saving the simula
 });
 
 test('PULSE explores real dated records and compares coverage without inventing missing activity',async({page},testInfo)=>{
- const today=new Date().toISOString().slice(0,10),yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+ const {today,yesterday}=await page.evaluate(()=>{
+   const localKey=date=>new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,10);
+   const date=new Date();
+   const today=localKey(date);
+   date.setDate(date.getDate()-1);
+   return {today,yesterday:localKey(date)};
+ });
  await authenticatedUI(page,{meals:[{id:'historical-test',day:yesterday,title:'Synthetic meal',total:{kcal:400,protein:25,carbs:40,fat:12,fiber:6}}],water:{[today]:500},sleepLog:{[today]:{bed:'23:00',wake:'07:00'}},workoutLog:[{day:yesterday,sessionId:'synthetic-test'}]});
  await page.goto('/#progress');await expect(page.locator('[data-history-day]')).toHaveCount(7);
  await page.locator(`[data-history-day="${today}"]`).click();await expect(page.locator('#history-detail')).toContainText('500 ml');await expect(page.locator('#history-detail')).toContainText('8,0 h');
@@ -468,7 +474,7 @@ test('Apps opens the entire ecosystem even on the menopause track and loads both
   for (const id of ['nutrients','supplements']) {
     const photo = page.locator(`.discovery-library .app-icon[data-go="${id}"] img`);
     await photo.scrollIntoViewIfNeeded();
-    await expect(photo).toHaveAttribute('src', `/artwork/${id}.webp`);
+    await expect(photo).toHaveAttribute('src', id === 'nutrients' ? '/artwork/nutrients.webp?v=2' : '/artwork/supplements.webp');
     await expect.poll(() => photo.evaluate(el => el.complete && el.naturalWidth === 600)).toBe(true);
   }
 });
@@ -477,6 +483,7 @@ test('Home previews nine connected modules with their own content and actions', 
   await page.emulateMedia({reducedMotion:'reduce'});
   await seed(page);
   await page.goto('/#app');
+  await page.locator('.mx-preview-options').evaluate((node) => { node.dataset.retained = 'true'; });
   for (const id of ['nutrition','training','sleep','recipes','scanner','menopause','nutrients','supplements','coach']) {
     await page.locator(`[data-mission-focus="${id}"]`).click();
     const panel = page.locator('#mission-preview');
@@ -484,6 +491,13 @@ test('Home previews nine connected modules with their own content and actions', 
     await expect(panel.locator('.mx-meals button,.mt-list li,.mx-preview-details li').first()).toBeVisible();
     await expect(panel.locator('button.btn')).toHaveAttribute('data-go', id === 'nutrition' ? 'program' : id);
   }
+  await expect(page.locator('.mx-preview-options')).toHaveAttribute('data-retained', 'true');
+  const card = page.locator('.mx-preview-options [data-mission-focus="nutrients"]');
+  await expect(card.locator('.mg-copy b')).toBeVisible();
+  await expect(card.locator('.mg-copy small')).toBeVisible();
+  expect(await card.locator('.mg-copy').evaluate((copy) =>
+    copy.querySelector('small').getBoundingClientRect().top >= copy.querySelector('b').getBoundingClientRect().bottom
+  )).toBe(true);
 });
 
 test('A muscle quiz continues without a deadline and asks about real home equipment', async ({ page }) => {
@@ -554,11 +568,19 @@ test('New users choose one objective and the detailed quiz reuses it', async ({ 
 
 test('Day appearance remains across routes and reload and restores the original dark palette', async ({page}) => {
   await seed(page, 'pt');
-  await page.goto('/#settings');
+  await page.goto('/#app');
   const html=page.locator('html');
   await expect(html).toHaveAttribute('data-appearance','night');
   const background=await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor);
-  await page.locator('select[data-appearance]').selectOption('day');
+  const controls=page.locator('.app-head .appearance-controls');
+  await expect(controls.locator('[data-go="lang"]')).toBeVisible();
+  const toggle=controls.locator('[data-toggle-appearance]');
+  await expect(toggle).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-pressed','false');
+  const header = await controls.boundingBox();
+  expect(header.x + header.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed','true');
   await expect(html).toHaveAttribute('data-appearance','day');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content','#ECF4F4');
   await page.goto('/#app');
