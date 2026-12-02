@@ -37,7 +37,7 @@ const CSS = `
 .gx .v2 input{width:22px;height:22px;accent-color:var(--green)}
 .gx .bf{border-radius:14px;background:var(--rsoft);padding:12px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;margin-bottom:12px}
 .gx .bf b{color:var(--red)}
-.gx .colors{display:grid;gap:10px;margin:12px 0 10px}.gx .crow{display:grid;gap:6px}.gx .clab{font-size:14px;color:var(--mut)}.gx .clab b{color:var(--ink)}.gx .sw{display:flex;flex-wrap:wrap;gap:10px}.gx .sw button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;cursor:pointer;box-shadow:0 0 0 2px #fff inset;transition:box-shadow .15s}.gx .sw button[aria-checked=true]{box-shadow:0 0 0 2px #fff inset,0 0 0 3px var(--green)}
+.gx .line>span:last-child{white-space:nowrap;padding-left:10px}.gx .colors{display:grid;gap:10px;margin:12px 0 10px}.gx .crow{display:grid;gap:6px}.gx .clab{font-size:14px;color:var(--mut)}.gx .clab b{color:var(--ink)}.gx .sw{display:flex;flex-wrap:wrap;gap:clamp(6px,2vw,10px)}.gx .sw button{width:clamp(28px,8.4vw,34px);height:clamp(28px,8.4vw,34px);flex:none;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;cursor:pointer;box-shadow:0 0 0 2px #fff inset;transition:box-shadow .15s}.gx .sw button[aria-checked=true]{box-shadow:0 0 0 2px #fff inset,0 0 0 3px var(--green)}
 .gx .offers{display:grid;gap:12px}
 .gx .offer{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--card);cursor:pointer;min-height:64px;text-align:left;color:var(--ink);font:inherit;width:100%}
 .gx .offer[aria-pressed=true]{border-color:var(--green);box-shadow:0 0 0 3px var(--gsoft)}
@@ -75,7 +75,7 @@ const CSS = `
 .gx .faq{max-width:760px;margin:0 auto}
 .gx footer{background:var(--ink);color:#fff;padding:40px max(5vw,16px) 96px}
 .gx .trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:1180px;margin:0 auto 24px}
-.gx .trust b{display:block}.gx .trust span{font-size:14px;opacity:.75}
+.gx .trust b{display:block}.gx .trust span{font-size:14px;opacity:.75;overflow-wrap:anywhere}
 .gx .sticky{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px;display:none;gap:12px;align-items:center;z-index:50}
 .gx .sticky .cta{margin:0;min-height:48px;font-size:15px}
 .gx .drawer{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:flex-end;z-index:60}
