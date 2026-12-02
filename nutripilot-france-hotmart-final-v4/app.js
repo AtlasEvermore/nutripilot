@@ -1236,6 +1236,26 @@ function logo() {
 // Screens visited in this session, for the header back button.
 const navStack = [];
 const ROOT_ROUTES = ['app', 'modules', 'coach', 'progress', 'hub'];
+// Smooth scroll to a section, below the fixed header.
+function scrollToSection(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const head = document.querySelector('.app-head')?.getBoundingClientRect().height || 0;
+  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - head - 12), behavior: reduce ? 'auto' : 'smooth' });
+}
+// Signs out completely: e-mail account, access, store identity on this device. Local data stays on the phone;
+// an App Store subscription can be brought back at any time with “Restore purchases”.
+async function signOut() {
+  const P = NativeBilling.plugin();
+  if (P && NativeBilling.started) { try { await P.logOut(); } catch { /* already anonymous */ } }
+  NativeBilling.pending = null;
+  Object.assign(state, { premium: false, accessToken: '', accountToken: '', accountEmail: '', premiumEmail: '', subscriptionPlan: '' });
+  saveState(false);
+  closeDrawer(true);
+  toast(L('Vous êtes déconnecté(e).'));
+  nav('app');
+}
 function nav(next, { back = false } = {}) {
   if (next === 'lang' && route !== 'lang') langNext = route;
   if (!back && next !== route && !['lang', 'basics', 'saving', 'analyzing'].includes(route)) { navStack.push(route); if (navStack.length > 30) navStack.shift(); }
@@ -2380,7 +2400,7 @@ function supportScreen() {
       <button class="today-card support-cta" data-support-open>${icon('help')}<span><b>${L('Discuter avec l’assistant')}</b><small>${L('Réponse immédiate, 24 h/24')}</small></span><em>→</em></button>
       <div class="section-label"><h3>${L('Questions fréquentes')}</h3></div>
       <div class="session-list">${FAQ.map(([q, a]) => `<details class="ex-card faq"><summary><span class="ex-main"><b>${esc(L(q))}</b></span><span class="guide-arrow">+</span></summary><p>${esc(L(a))}</p></details>`).join('')}</div>
-      <div class="day-card"><h3>${L('Écrire à l’équipe')}</h3><p class="screen-sub">${L('Nous répondons par e-mail, en général sous 24 h ouvrées.')}</p><a class="btn btn-ghost btn-wide" href="mailto:${esc(config.supportEmail)}">${esc(config.supportEmail)}</a></div>
+      <div class="day-card"><h3>${L('Écrire à l’équipe')}</h3><p class="screen-sub">${L('Nous répondons par e-mail, en général sous 24 h ouvrées.')}</p><a class="btn btn-ghost btn-wide" href="mailto:${esc(config.supportEmail)}">${icon('coach')} ${L('Écrire à l’équipe')}</a></div>
     </div>
     ${bottom('')}
   </div>`;
@@ -2396,7 +2416,7 @@ function supportSheet() {
     </div>
     ${supportMessages.length ? '' : `<div class="quick-row">${FAQ.slice(0, 3).map(([q]) => `<button class="mini-choice" data-support-quick="${esc(L(q))}">${esc(L(q))}</button>`).join('')}</div>`}
     <div class="chat-input"><input id="support-input" type="text" maxlength="600" placeholder="${L('Votre question…')}" autocomplete="off"><button class="btn btn-primary" data-support-send>${L('Envoyer')}</button></div>
-    <p class="fine center-fine">${L('Assistant automatique. Pour un problème de paiement : {email}', { email: esc(config.supportEmail) })}</p>`;
+    `;
 }
 
 async function sendSupport(text) {
@@ -2409,9 +2429,9 @@ async function sendSupport(text) {
     await aiGate('/api/support');
     const response = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: lang(), messages: supportMessages.slice(-8) }) });
     const data = await response.json();
-    supportMessages.push({ role: 'assistant', text: response.ok ? data.answer : (data.error || L('Écrivez-nous à {email}.', { email: config.supportEmail })) });
+    supportMessages.push({ role: 'assistant', text: response.ok ? data.answer : (data.error || L('Réessayez dans un instant.')) });
   } catch {
-    supportMessages.push({ role: 'assistant', text: L('Connexion impossible. Écrivez-nous à {email}.', { email: config.supportEmail }) });
+    supportMessages.push({ role: 'assistant', text: L('Réessayez dans un instant.') });
   }
   supportLoading = false;
   renderModal();
@@ -2821,6 +2841,17 @@ const NativeBilling = {
     if (!data.premium) { toast(L('Paiement reçu, confirmation en cours. Touchez « Restaurer mes achats » dans un instant.')); return null; }
     return { token: data.token, email: data.email, plan: data.plan };
   },
+  // Moves the purchase held by this phone to the e-mail account just confirmed, so it works on other devices.
+  async linkEmail() {
+    const P = this.plugin();
+    if (!P || !state.accountToken || !this.email()) return null;
+    await P.logIn({ appUserID: await this.appUserIdFor(this.email()) });
+    await P.restorePurchases().catch(() => {});
+    const { appUserID } = await P.getAppUserID();
+    const response = await fetch('/api/iap/verify', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${state.accountToken}` }, body: JSON.stringify({ appUserId: appUserID }) });
+    const data = await response.json().catch(() => ({}));
+    return response.ok ? data : null;
+  },
   async restore() {
     const P = this.plugin();
     if (this.email() && this.token()) await P.logIn({ appUserID: await this.appUserIdFor(this.email()) });
@@ -2969,8 +3000,10 @@ function accountSheet() {
     ${modal.msg ? `<div class="warn ${modal.ok ? 'success' : ''}">${esc(modal.msg)}</div>` : ''}
     <p class="fine center-fine">${L('En continuant, vous acceptez les <a href="{terms}" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="{privacy}" target="_blank" rel="noopener">politique de confidentialité</a>.', { terms: `/terms?lang=${lang()}`, privacy: `/privacy?lang=${lang()}` })}</p>`;
 }
+// What the person types in the account sheet is kept, even if the sheet is drawn again.
+document.addEventListener('input', (event) => { if (event.target?.id === 'acc-email' && modal?.type === 'account') modal.email = event.target.value; });
 async function accountSend() {
-  const email = ($('#acc-email')?.value || '').trim().toLowerCase();
+  const email = ($('#acc-email')?.value || modal?.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { modal.msg = L('Saisissez un e-mail valide.'); modal.ok = false; return renderModal(); }
   modal.email = email; modal.msg = L('Envoi…'); renderModal();
   try {
@@ -2991,6 +3024,17 @@ async function accountVerify() {
     if (!response.ok) throw new Error(L(data.error || ''));
     state.accountEmail = modal.email;
     state.accountToken = data.token;
+    // A subscription bought in the App Store on this phone stays active and is linked to the e-mail.
+    if (!data.premium && state.premium && NativeBilling.plugin()) {
+      const linked = await NativeBilling.linkEmail().catch(() => null);
+      if (linked?.premium) Object.assign(state, { accessToken: linked.token, premiumEmail: modal.email, subscriptionPlan: linked.plan || state.subscriptionPlan });
+      // The store may take a moment: the e-mail session confirms the purchase again (now and at every start).
+      else { state.accessToken = ''; setTimeout(() => NativeBilling.silentCheck(), 4000); }
+      saveState(false);
+      modal = null; document.querySelector('.modal-wrap')?.remove();
+      toast(L(linked?.premium ? 'E-mail lié à votre abonnement ✓' : 'Votre abonnement reste actif sur cet appareil.'));
+      return render();
+    }
     if (!data.premium) { state.premium = false; state.accessToken = ''; state.premiumEmail = modal.email; }
     if (data.premium) { state.premium = true; state.accessToken = data.token; state.premiumEmail = modal.email; state.subscriptionPlan = data.plan || state.subscriptionPlan; }
     saveState(false);
@@ -4209,7 +4253,7 @@ function drawerHtml() {
         ${item('lang', 'globe', 'Langue')}
       </nav>
       ${state.premium ? '' : `<button class="btn btn-lime btn-wide" data-go="plans">${esc(t('unlock'))}</button>`}
-      <p class="drawer-foot">NutriPilot · ${esc(config.supportEmail)}</p>
+      <div class="drawer-account">${NativeBilling.email() ? `<span>${icon('user')}<b>${esc(NativeBilling.email())}</b></span><button class="link-btn" data-logout>${L('Se déconnecter')}</button>` : `<button class="link-btn" data-signin="email">${icon('user')}<span>${L('Continuer avec mon e-mail')}</span></button>`}</div>
     </aside>
   </div>`;
 }
@@ -4229,6 +4273,8 @@ function openDrawer(focusOrigin = document.activeElement) {
     closeDrawer(true);
     if (btn.dataset.openAdd !== undefined) return openAdd(canScan() ? 'photo' : 'barcode');
     if (btn.dataset.reminders !== undefined) { modal = { type: 'reminders' }; return renderModal(); }
+    if (btn.dataset.logout !== undefined) return signOut();
+    if (btn.dataset.signin === 'email') { modal = { type: 'account', step: 'email', email: state.accountEmail || '' }; return renderModal(); }
     if (btn.dataset.go) return nav(btn.dataset.go);
   });
   document.addEventListener('keydown', drawerEsc);
@@ -8928,7 +8974,7 @@ function access() {
         <div id="access-msg"></div>
         ${Billing.native() ? `<button class="link-btn center-fine" data-restore>${L('Restaurer mes achats')}</button>` : ''}
       </div>
-      <p class="fine center-fine">${L('Besoin d’aide ?')} ${esc(config.supportEmail)}</p>
+      <p class="fine center-fine"><button class="link-btn" data-go="support">${L('Besoin d’aide ?')} ${L('Aide & support')}</button></p>
     </div>
   </div>`;
 }
@@ -10018,7 +10064,10 @@ function applyNutritionAssessment(a) {
 
 function render() {
   if(modal?.type==='command') closeCommand(false);
-  document.querySelector('.modal-wrap')?.remove();
+  // A sheet the person has open stays open (with what they typed) when the screen behind it refreshes,
+  // e.g. when the store answers at start-up. Sheets are closed by setting modal = null first.
+  const keepSheet = modal && modal.type !== 'command' && document.querySelector('.modal-wrap');
+  if (!keepSheet) document.querySelector('.modal-wrap')?.remove();
   if (route !== 'sleep' && relaxRun) stopRelax();
   stopBarcodeCamera();
   guardRoute();
@@ -10534,7 +10583,11 @@ function bind() {
     if (button.dataset.pfSave !== undefined) return saveProfile();
     if (button.dataset.go) {
       pendingPlanSwap = null;
-      return nav(button.dataset.go);
+      const target = button.dataset.scroll;
+      if (target && button.dataset.go === route && document.getElementById(target)) return scrollToSection(target);
+      nav(button.dataset.go);
+      if (target) requestAnimationFrame(() => scrollToSection(target));
+      return;
     }
     if (button.dataset.start !== undefined) {
       onboardingState = { step: 0, data: state.profile?.estimated ? {} : { ...state.profile } };
@@ -10972,13 +11025,10 @@ function bind() {
 
     if (button.dataset.requestCode !== undefined) return requestCode();
     if (button.dataset.verifyCode !== undefined) return verifyCode();
-    if (button.dataset.logout !== undefined) {
-      state.premium = false;
-      state.accessToken = '';
-      state.premiumEmail = '';
-      state.subscriptionPlan = '';
-      saveState(false);
-      return nav('app');
+    if (button.dataset.logout !== undefined) return signOut();
+    if (button.dataset.signin) {
+      if (button.dataset.signin === 'email') { modal = { type: 'account', step: 'email', email: state.accountEmail || '' }; return renderModal(); }
+      return signInWith(button.dataset.signin);
     }
     if (button.dataset.export === 'meno') {
       const keys = Object.keys(state.menoLog || {}).sort();

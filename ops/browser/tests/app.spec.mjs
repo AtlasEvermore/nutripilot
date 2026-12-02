@@ -439,10 +439,12 @@ test('In the iPhone app Plans shows only the real store subscription, with store
 test('Weight goal takes fast increments and saves a typed gain target without replacing the controls', async ({ page }) => {
   await seed(page, 'pt', { profile: { name: 'Goal Test', age: 35, height: 170, weight: 70.2, target: 70.2, goal: 'maintain', sex: 'other', goalSet: true } });
   await page.goto('/#goal');
+  // Wait for the start-up requests: a late first render must not replace the controls mid-tap.
+  await page.waitForLoadState('networkidle');
   const target = page.locator('#goal-target');
   await target.fill('73.2');
   const plus = page.locator('[data-goal-step="target:0.5"]');
-  await plus.dblclick();
+  await plus.click(); await plus.click();
   await expect(target).toHaveValue('74.2');
   await expect(page.locator('#goal-range')).toHaveValue('74.2');
   expect(await plus.evaluate(el => getComputedStyle(el).touchAction)).toBe('manipulation');
@@ -725,4 +727,77 @@ test('Sleep, menopause, supplements and vitamins anamneses save answers, adjust 
   await page.locator('.pf-anamnesis [data-assess-review="sleep"]').click();
   await expect(page.locator('.assess-answers li')).not.toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('Discover button scrolls to the apps, and signing out removes the e-mail everywhere', async ({ page }) => {
+  await seed(page, 'pt', { premium: true, accessToken: 'synthetic-interface-only', subscriptionPlan: 'complete_annual', accountEmail: 'pessoa@example.invalid', accountToken: 'synthetic-account', premiumEmail: 'pessoa@example.invalid' });
+  await page.route('**/api/access/status', r => r.fulfill({ status: 200, json: { premium: true, plan: 'complete_annual', email: 'pessoa@example.invalid' } }));
+  await page.route('**/api/user/state', r => r.fulfill({ status: 200, json: { state: null } }));
+  await page.route('**/api/config', async r => { const res = await r.fetch(); const json = await res.json(); json.supportEmail = 'pessoal@hotmail.invalid'; await r.fulfill({ response: res, json }); });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await page.goto('/#modules');
+  const library = page.locator('#discovery-library');
+  await expect(library).toBeAttached();
+  const before = await library.evaluate(el => el.getBoundingClientRect().top);
+  expect(before).toBeGreaterThan(await page.evaluate(() => innerHeight));
+  await page.locator('[data-scroll="discovery-library"]').click();
+  await expect.poll(async () => library.evaluate(el => el.getBoundingClientRect().top), { timeout: 4000 }).toBeLessThan(260);
+  await expect(page).toHaveURL(/#modules$/);
+  // The menu shows the signed-in account, never the support address.
+  await page.locator('[data-drawer]').first().click();
+  await expect(page.locator('.drawer-account')).toContainText('pessoa@example.invalid');
+  await expect(page.locator('.drawer-wrap')).not.toContainText('hotmail');
+  await page.locator('.drawer-account [data-logout]').click();
+  await expect(page.locator('.drawer-wrap')).toHaveCount(0);
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')));
+  expect([s.premium, s.accessToken, s.accountToken, s.accountEmail, s.premiumEmail]).toEqual([false, '', '', '', '']);
+  await page.locator('[data-drawer]').first().click();
+  await expect(page.locator('.drawer-account')).not.toContainText('pessoa@example.invalid');
+  await page.locator('.drawer-account [data-signin="email"]').click();
+  await expect(page.locator('#acc-email')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test.describe('Store account linking', () => {
+  // WebKit sends a service worker's requests outside Playwright routing: block it so the synthetic answers apply.
+  test.use({ serviceWorkers: 'block' });
+test('In the iPhone app, linking an e-mail keeps the App Store subscription and links it to the account', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__rc = { id: '$RCAnonymousID:0123456789abcdef0123456789abcdef', calls: [] };
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: { Purchases: {
+      configure: async () => {}, getProducts: async () => ({ products: [] }), addCustomerInfoUpdateListener: () => {},
+      logIn: async ({ appUserID }) => { window.__rc.calls.push('logIn'); window.__rc.id = appUserID; return {}; },
+      logOut: async () => { window.__rc.calls.push('logOut'); window.__rc.id = '$RCAnonymousID:ffffffffffffffffffffffffffffffff'; return {}; },
+      restorePurchases: async () => { window.__rc.calls.push('restore'); return {}; },
+      getAppUserID: async () => ({ appUserID: window.__rc.id }),
+    } } };
+  });
+  await seed(page, 'pt', { premium: true, accessToken: 'synthetic-device', subscriptionPlan: 'complete_annual' });
+  await page.route('**/api/config', async r => { const res = await r.fetch(); const json = await res.json(); json.revenuecat = { ios: 'appl_synthetic' }; await r.fulfill({ response: res, json }); });
+  await page.route('**/api/user/state', r => r.fulfill({ status: 200, json: { state: null } }));
+  await page.route('**/api/access/status', r => r.fulfill({ status: 200, json: { premium: true, plan: 'complete_annual' } }));
+  await page.route('**/api/access/request', r => r.fulfill({ status: 200, json: { ok: true } }));
+  await page.route('**/api/access/verify', r => r.fulfill({ status: 200, json: { ok: true, premium: false, token: 'synthetic-account' } }));
+  await page.route('**/api/iap/verify', async r => { const auth = r.request().headers().authorization || ''; await r.fulfill({ status: 200, json: auth.includes('synthetic-account') ? { ok: true, premium: true, email: 'pessoa@example.invalid', plan: 'complete_annual', token: 'synthetic-linked' } : { ok: true, premium: true, device: true, token: 'synthetic-device' } }); });
+  await page.goto('/#settings');
+  // The store connection finishes at start-up (it may refresh the screen once).
+  await page.waitForFunction(() => window.NutriPilotNative && window.NutriPilotNative.purchase);
+  await page.waitForLoadState('networkidle');
+  await page.locator('[data-drawer]').first().click();
+  await page.locator('.drawer-account [data-signin="email"]').click();
+  await page.locator('#acc-email').fill('pessoa@example.invalid');
+  await page.locator('[data-acc-send]').click();
+  await page.locator('#acc-code').fill('123456');
+  await page.locator('[data-acc-verify]').click();
+  await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')))).accessToken).toBe('synthetic-linked');
+  const s = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')));
+  expect(s.premium).toBe(true);
+  expect(s.premiumEmail).toBe('pessoa@example.invalid');
+  // Signing out also resets the store identity on the phone.
+  await page.goto('/#settings');
+  await page.locator('.screen [data-logout]').click();
+  expect(await page.evaluate(() => window.__rc.calls)).toContain('logOut');
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')));
+  expect([after.premium, after.accessToken, after.accountEmail]).toEqual([false, '', '']);
+});
 });

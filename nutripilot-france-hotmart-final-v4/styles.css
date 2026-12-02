@@ -4604,3 +4604,10 @@ html.cosmos[data-appearance=day] .hp-restore{border-color:#c6d8e0;background:#ff
 .assess-lift .number-entry{display:flex;align-items:center;gap:10px}
 .assess-lift .input-big{flex:1 1 auto;min-width:0;width:100%}
 .assess-lift .number-entry .unit{flex:none}
+/* 29.0 Drawer account: the signed-in e-mail with a real sign-out, or the e-mail sign-in. */
+.drawer-account{margin:auto 0 0;padding:12px 4px 4px;display:flex;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line,rgba(214,236,255,.14));font-size:13px}
+.drawer-account span{display:inline-flex;align-items:center;gap:8px;min-width:0;color:var(--muted)}
+.drawer-account span b{font-weight:650;color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drawer-account .ico{width:16px;height:16px;flex:none}
+.drawer-account .link-btn{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:40px;padding:0 4px;font-weight:700;font-size:13px;color:inherit}
+.drawer-account > .link-btn:only-child{width:100%;justify-content:center}

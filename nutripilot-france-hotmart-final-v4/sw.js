@@ -1,4 +1,4 @@
-const CACHE = 'nutripilot-v86-20261201-anamnesis';
+const CACHE = 'nutripilot-v87-20261202-account';
 const CORE = ['/', '/index.html', '/styles.css', '/app.js', '/i18n-launch.js', '/food.js', '/progress-xp.js', '/exercises.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/fonts/bricolage.woff', '/fonts/figtree.woff', '/fonts/orbitron.woff2'];
 
 self.addEventListener('install', (event) => {
