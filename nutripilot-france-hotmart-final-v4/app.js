@@ -3000,8 +3000,10 @@ function accountSheet() {
     ${modal.msg ? `<div class="warn ${modal.ok ? 'success' : ''}">${esc(modal.msg)}</div>` : ''}
     <p class="fine center-fine">${L('En continuant, vous acceptez les <a href="{terms}" target="_blank" rel="noopener">conditions d’utilisation</a> et la <a href="{privacy}" target="_blank" rel="noopener">politique de confidentialité</a>.', { terms: `/terms?lang=${lang()}`, privacy: `/privacy?lang=${lang()}` })}</p>`;
 }
+// What the person types in the account sheet is kept, even if the sheet is drawn again.
+document.addEventListener('input', (event) => { if (event.target?.id === 'acc-email' && modal?.type === 'account') modal.email = event.target.value; });
 async function accountSend() {
-  const email = ($('#acc-email')?.value || '').trim().toLowerCase();
+  const email = ($('#acc-email')?.value || modal?.email || '').trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { modal.msg = L('Saisissez un e-mail valide.'); modal.ok = false; return renderModal(); }
   modal.email = email; modal.msg = L('Envoi…'); renderModal();
   try {
