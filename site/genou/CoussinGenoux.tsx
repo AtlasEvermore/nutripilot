@@ -119,6 +119,9 @@ const FAQ: Record<string, string[][]> = {
     Contact: [["Comment vous joindre ?", "Par e-mail, réponse sous 24 h ouvrées."]],
 }
 
+const LINK1 = "https://buy.stripe.com/5kQbJ06cm2Wjh0GbpS0sU0G"
+const LINK2 = "https://buy.stripe.com/14A8wOgR01SfaCibpS0sU0H"
+
 const src = (img: any) => (typeof img === "string" && img ? img : img && typeof img === "object" && img.src ? img.src : "")
 const eur = (n: number) => n.toFixed(2).replace(".", ",") + " €"
 
@@ -144,8 +147,8 @@ export default function CoussinGenoux(props) {
 
     const imgs = [image1, image2, image3, image4, image5].map(src).filter(Boolean)
     const OFFERS = [
-        { id: "1", t: "1 coussin", s: "Housse zippée incluse", p: price1, w: was1, q: 1, link: link1 },
-        { id: "2", t: "2 coussins · 1 acheté = 1 offert", s: `${eur(price2 / 2)} le coussin · un pour chaque côté du lit`, p: price2, w: was2, q: 2, link: link2, tag: "Meilleure offre" },
+        { id: "1", t: "1 coussin", s: "Housse zippée incluse", p: price1, w: was1, q: 1, link: link1 || LINK1 },
+        { id: "2", t: "2 coussins · 1 acheté = 1 offert", s: `${eur(price2 / 2)} le coussin · un pour chaque côté du lit`, p: price2, w: was2, q: 2, link: link2 || LINK2, tag: "Meilleure offre" },
     ]
     const [sel, setSel] = useState("2")
     const [v2, setV2] = useState(false)
@@ -154,6 +157,7 @@ export default function CoussinGenoux(props) {
     const [tab, setTab] = useState("Produit")
     const [left, setLeft] = useState("")
     const [err, setErr] = useState("")
+    const [paid, setPaid] = useState(false)
     const off = OFFERS.find((o) => o.id === sel) || OFFERS[0]
     const price = off.p + (showV2 && v2 ? v2Price * off.q : 0)
 
@@ -175,6 +179,23 @@ export default function CoussinGenoux(props) {
             setLeft(`${Math.floor(h / 24)} j ${h % 24} h ${String(m).padStart(2, "0")} min ${String(s).padStart(2, "0")} s`)
         }
         tick()
+        try {
+            const q = new URLSearchParams(window.location.search)
+            const sid = q.get("session_id") || ""
+            if (q.get("checkout") === "success" && sid) {
+                setPaid(true)
+                const done = localStorage.getItem("ae_genou_purchase_" + sid)
+                if (!done) {
+                    let last: any = {}
+                    try { last = JSON.parse(localStorage.getItem("ae_genou_last") || "{}") } catch (e) {}
+                    const w = window as any
+                    const value = Number(last.value) || price2
+                    if (typeof w.fbq === "function") w.fbq("track", "Purchase", { value, currency: "EUR", content_ids: ["genou_" + (last.id || "2")], content_type: "product" }, { eventID: sid })
+                    if (typeof w.gtag === "function") w.gtag("event", "purchase", { transaction_id: sid, value, currency: "EUR", items: [{ item_id: "genou_" + (last.id || "2"), item_name: productName }] })
+                    localStorage.setItem("ae_genou_purchase_" + sid, "1")
+                }
+            }
+        } catch (e) {}
         const iv = setInterval(tick, 1000)
         return () => clearInterval(iv)
     }, [])
@@ -199,6 +220,7 @@ export default function CoussinGenoux(props) {
                 if (!v) try { v = localStorage.getItem(k) } catch (e) {}
                 if (v) u.searchParams.set(k, v.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 150))
             })
+            try { localStorage.setItem("ae_genou_last", JSON.stringify({ id: cart.id, value: cart.price, ts: Date.now() })) } catch (e) {}
             track("InitiateCheckout", { value: cart.price, currency: "EUR", content_ids: ["genou_" + cart.id], num_items: cart.q }, "begin_checkout")
             setTimeout(() => window.location.assign(u.toString()), 400)
         } catch (e) {
@@ -213,6 +235,11 @@ export default function CoussinGenoux(props) {
         <div className="gx" style={style}>
             <style>{CSS}</style>
             <div className="top">{promoTxt}</div>
+            {paid && (
+                <div style={{ background: "#ECFDF5", color: "#065F46", textAlign: "center", padding: "14px 16px", fontWeight: 700, borderBottom: "1px solid #A7F3D0" }}>
+                    ✓ Merci ! Votre commande est confirmée. Vous recevrez un e-mail de confirmation, puis le suivi de votre colis.
+                </div>
+            )}
             <header>
                 <div className="logo">{brandName}</div>
                 <button className="pill" type="button" onClick={() => cart && setCart({ ...cart })}>Panier ({cart ? cart.q : 0})</button>
