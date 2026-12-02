@@ -758,6 +758,9 @@ test('Discover button scrolls to the apps, and signing out removes the e-mail ev
   expect(errors).toEqual([]);
 });
 
+test.describe('Store account linking', () => {
+  // WebKit sends a service worker's requests outside Playwright routing: block it so the synthetic answers apply.
+  test.use({ serviceWorkers: 'block' });
 test('In the iPhone app, linking an e-mail keeps the App Store subscription and links it to the account', async ({ page }) => {
   await page.addInitScript(() => {
     window.__rc = { id: '$RCAnonymousID:0123456789abcdef0123456789abcdef', calls: [] };
@@ -784,8 +787,6 @@ test('In the iPhone app, linking an e-mail keeps the App Store subscription and 
   await page.locator('.drawer-account [data-signin="email"]').click();
   await page.locator('#acc-email').fill('pessoa@example.invalid');
   await page.locator('[data-acc-send]').click();
-  await page.locator('#acc-code, .modal-wrap .warn:not(.success)').first().waitFor();
-  if (!(await page.locator('#acc-code').count())) console.log('account sheet:', await page.evaluate(() => [...document.querySelectorAll('.modal-wrap')].map(w => w.outerHTML.replace(/\s+/g, ' ').slice(0, 2500)).join(' ||| ') + ' :: email=' + (document.querySelector('#acc-email')?.value || '') + ' :: secure=' + isSecureContext));
   await page.locator('#acc-code').fill('123456');
   await page.locator('[data-acc-verify]').click();
   await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')))).accessToken).toBe('synthetic-linked');
@@ -798,4 +799,5 @@ test('In the iPhone app, linking an e-mail keeps the App Store subscription and 
   expect(await page.evaluate(() => window.__rc.calls)).toContain('logOut');
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')));
   expect([after.premium, after.accessToken, after.accountEmail]).toEqual([false, '', '']);
+});
 });
