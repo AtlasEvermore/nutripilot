@@ -19,7 +19,7 @@ const CSS = `
 .gx .gal{position:relative;border-radius:20px;overflow:hidden;background:var(--card);border:1px solid var(--line);aspect-ratio:1/1}
 .gx .gal img,.gx .gal svg{width:100%;height:100%;object-fit:cover;display:block}
 .gx .badge{position:absolute;top:14px;left:14px;background:var(--red);color:#fff;font-weight:800;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.1;text-align:center}
-.gx .thumbs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.gx .thumbs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px}
 .gx .thumbs button{aspect-ratio:1;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:0;overflow:hidden;cursor:pointer}
 .gx .thumbs button[aria-pressed=true]{border-color:var(--green)}
 .gx .thumbs img{width:100%;height:100%;object-fit:cover;display:block}
@@ -119,6 +119,14 @@ const FAQ: Record<string, string[][]> = {
     Contact: [["Comment vous joindre ?", "Par e-mail, réponse sous 24 h ouvrées."]],
 }
 
+const DEFAULT_IMGS = [
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/01-dormez-mieux.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/02-soulage.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/03-mousse.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/04-housse.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/05-positions.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/06-taille.jpg",
+]
 const LINK1 = "https://buy.stripe.com/5kQbJ06cm2Wjh0GbpS0sU0G"
 const LINK2 = "https://buy.stripe.com/14A8wOgR01SfaCibpS0sU0H"
 
@@ -174,7 +182,8 @@ export default function CoussinGenoux(props) {
         style,
     } = props
 
-    const imgs = [image1, image2, image3, image4, image5].map(src).filter(Boolean)
+    const custom = [image1, image2, image3, image4, image5].map(src).filter(Boolean)
+    const imgs = custom.length ? custom : DEFAULT_IMGS
     const OFFERS = [
         { id: "1", t: "1 coussin", s: "Housse zippée incluse", p: price1, w: was1, q: 1, link: link1 || LINK1 },
         { id: "2", t: "2 coussins · 1 acheté = 1 offert", s: `${eur(price2 / 2)} le coussin · un pour chaque côté du lit`, p: price2, w: was2, q: 2, link: link2 || LINK2, tag: "Meilleure offre" },
