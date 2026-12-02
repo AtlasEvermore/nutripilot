@@ -785,7 +785,7 @@ test('In the iPhone app, linking an e-mail keeps the App Store subscription and 
   await page.locator('#acc-email').fill('pessoa@example.invalid');
   await page.locator('[data-acc-send]').click();
   await page.locator('#acc-code, .modal-wrap .warn:not(.success)').first().waitFor();
-  if (!(await page.locator('#acc-code').count())) console.log('account sheet:', await page.locator('.modal-wrap').innerText());
+  if (!(await page.locator('#acc-code').count())) console.log('account sheet:', await page.evaluate(() => [...document.querySelectorAll('.modal-wrap')].map(w => w.outerHTML.replace(/\s+/g, ' ').slice(0, 2500)).join(' ||| ') + ' :: email=' + (document.querySelector('#acc-email')?.value || '') + ' :: secure=' + isSecureContext));
   await page.locator('#acc-code').fill('123456');
   await page.locator('[data-acc-verify]').click();
   await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')))).accessToken).toBe('synthetic-linked');
