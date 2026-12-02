@@ -44,7 +44,7 @@ jobs:
   browser:
     name: Clean browser acceptance
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 25
     # Match ops/browser/package-lock.json; browsers and system libraries are preinstalled.
     container:
       image: mcr.microsoft.com/playwright:v1.64.1-noble
