@@ -37,6 +37,7 @@ const CSS = `
 .gx .v2 input{width:22px;height:22px;accent-color:var(--green)}
 .gx .bf{border-radius:14px;background:var(--rsoft);padding:12px 14px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;margin-bottom:12px}
 .gx .bf b{color:var(--red)}
+.gx .colors{display:grid;gap:10px;margin:12px 0 10px}.gx .crow{display:grid;gap:6px}.gx .clab{font-size:14px;color:var(--mut)}.gx .clab b{color:var(--ink)}.gx .sw{display:flex;flex-wrap:wrap;gap:10px}.gx .sw button{width:34px;height:34px;border-radius:50%;border:1px solid rgba(0,0,0,.18);padding:0;cursor:pointer;box-shadow:0 0 0 2px #fff inset;transition:box-shadow .15s}.gx .sw button[aria-checked=true]{box-shadow:0 0 0 2px #fff inset,0 0 0 3px var(--green)}
 .gx .offers{display:grid;gap:12px}
 .gx .offer{position:relative;display:flex;justify-content:space-between;align-items:center;gap:12px;border:2px solid var(--line);border-radius:14px;padding:14px;background:var(--card);cursor:pointer;min-height:64px;text-align:left;color:var(--ink);font:inherit;width:100%}
 .gx .offer[aria-pressed=true]{border-color:var(--green);box-shadow:0 0 0 3px var(--gsoft)}
@@ -127,6 +128,17 @@ const DEFAULT_IMGS = [
     "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/05-positions.jpg",
     "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/06-taille.jpg",
 ]
+const LINK3 = "https://buy.stripe.com/28E00igR0fJ58ua1Pi0sU1k"
+const COLORS = [
+    { k: "violet", n: "Violet", c: "#B8A4E3" },
+    { k: "noir", n: "Noir", c: "#1F1F22" },
+    { k: "blanc", n: "Blanc", c: "#F6F5F1" },
+    { k: "beige", n: "Beige", c: "#D9C6A5" },
+    { k: "marron", n: "Marron", c: "#7A5236" },
+    { k: "gris", n: "Gris", c: "#9CA1A8" },
+    { k: "rouge", n: "Rouge", c: "#B3262E" },
+]
+const colorName = (k: string) => (COLORS.find((x) => x.k === k) || COLORS[0]).n
 const LINK1 = "https://buy.stripe.com/5kQbJ06cm2Wjh0GbpS0sU0G"
 const LINK2 = "https://buy.stripe.com/14A8wOgR01SfaCibpS0sU0H"
 
@@ -153,6 +165,41 @@ const COMBO: Record<string, string> = {
     "2_0_2_1": "https://buy.stripe.com/6oU6oGcAK7cz25M2Tm0sU11",
     "2_1_1_1": "https://buy.stripe.com/8x2eVc58iaoL25M8dG0sU12",
     "2_1_2_1": "https://buy.stripe.com/8x26oG1W60Ob4dUdy00sU13",
+    "1_0_3_0": "https://buy.stripe.com/28E9AS9oy40nbGmctW0sU14",
+    "1_0_4_0": "https://buy.stripe.com/6oU00i0S2eF139QfG80sU15",
+    "1_0_3_1": "https://buy.stripe.com/aFa3cu1W6dAX9yefG80sU16",
+    "1_0_4_1": "https://buy.stripe.com/00w7sKbwGfJ525M8dG0sU17",
+    "1_1_3_0": "https://buy.stripe.com/4gMaEW1W668v4dU9hK0sU18",
+    "1_1_4_0": "https://buy.stripe.com/3cI8wO1W654r7q6gKc0sU19",
+    "1_1_3_1": "https://buy.stripe.com/cNicN46cm40nh0G1Pi0sU1a",
+    "1_1_4_1": "https://buy.stripe.com/aFa8wObwGbsPdOuctW0sU1b",
+    "2_0_3_0": "https://buy.stripe.com/14AcN40S2eF17q6eC40sU1c",
+    "2_0_4_0": "https://buy.stripe.com/4gM7sK7gq54rh0G2Tm0sU1d",
+    "2_0_3_1": "https://buy.stripe.com/5kQ9ASasC9kH7q6eC40sU1e",
+    "2_0_4_1": "https://buy.stripe.com/00wcN4eIS8gD6m279C0sU1f",
+    "2_1_3_0": "https://buy.stripe.com/fZu28qbwG1Sf5hY9hK0sU1g",
+    "2_1_4_0": "https://buy.stripe.com/8x28wO0S22Wj5hYdy00sU1h",
+    "2_1_3_1": "https://buy.stripe.com/8x2cN4fMW1Sf39Q79C0sU1i",
+    "2_1_4_1": "https://buy.stripe.com/28EfZg0S268v8ua0Le0sU1j",
+    "3_0_0_1": "https://buy.stripe.com/8x2cN4cAK8gDdOu1Pi0sU1l",
+    "3_0_1_0": "https://buy.stripe.com/aFadR830acwTcKqctW0sU1m",
+    "3_0_1_1": "https://buy.stripe.com/fZu28qcAKgN98ua9hK0sU1n",
+    "3_0_2_0": "https://buy.stripe.com/aFaaEW58i1SfaCigKc0sU1o",
+    "3_0_2_1": "https://buy.stripe.com/6oUdR89oy54r7q62Tm0sU1p",
+    "3_0_3_0": "https://buy.stripe.com/6oUfZg1W60Ob7q6gKc0sU1q",
+    "3_0_3_1": "https://buy.stripe.com/14A6oG30absP25M51u0sU1r",
+    "3_0_4_0": "https://buy.stripe.com/3cIfZg44egN94dUctW0sU1s",
+    "3_0_4_1": "https://buy.stripe.com/4gMfZg44ecwT9ye0Le0sU1t",
+    "3_1_0_0": "https://buy.stripe.com/3cI6oGcAK8gDh0GbpS0sU1u",
+    "3_1_0_1": "https://buy.stripe.com/5kQ3cu9oygN9fWC0Le0sU1v",
+    "3_1_1_0": "https://buy.stripe.com/9B6eVcfMWeF125MalO0sU1w",
+    "3_1_1_1": "https://buy.stripe.com/14A3cu44e2WjbGm51u0sU1x",
+    "3_1_2_0": "https://buy.stripe.com/9B6eVcgR068v25MalO0sU1y",
+    "3_1_2_1": "https://buy.stripe.com/bJeaEW44ebsPfWC8dG0sU1z",
+    "3_1_3_0": "https://buy.stripe.com/00w4gy8ku7cz5hY65y0sU1A",
+    "3_1_3_1": "https://buy.stripe.com/eVqcN444e9kH4dU9hK0sU1B",
+    "3_1_4_0": "https://buy.stripe.com/cNi7sK0S254reSy0Le0sU1C",
+    "3_1_4_1": "https://buy.stripe.com/cNi14masC2WjaCibpS0sU1D",
 }
 const MASK_PRICE = 19
 const MASK_WAS = 39
@@ -171,8 +218,8 @@ export default function CoussinGenoux(props) {
         brandName = "ATLAS EVERMORE",
         productName = "Coussin Genoux Atlas Evermore™",
         image1, image2, image3, image4, image5,
-        price1 = 39.9, was1 = 79.8, price2 = 39.9, was2 = 79.8,
-        link1 = "", link2 = "",
+        price1 = 39.9, was1 = 79.8, price2 = 39.9, was2 = 79.8, price3 = 79.8, was3 = 119.7,
+        link1 = "", link2 = "", link3 = "",
         showV2 = false, v2Price = 5,
         deliveryText = "Livraison suivie offerte · 5 à 8 jours ouvrés",
         supportEmail = "support@atlasevermore.com",
@@ -187,6 +234,7 @@ export default function CoussinGenoux(props) {
     const OFFERS = [
         { id: "1", t: "1 coussin", s: "Housse zippée incluse", p: price1, w: was1, q: 1, link: link1 || LINK1 },
         { id: "2", t: "2 coussins · 1 acheté = 1 offert", s: `${eur(price2 / 2)} le coussin · un pour chaque côté du lit`, p: price2, w: was2, q: 2, link: link2 || LINK2, tag: "Meilleure offre" },
+        { id: "3", t: "3 coussins · 2 achetés = 1 offert", s: `${eur(price3 / 3)} le coussin · pour toute la famille`, p: price3, w: was3, q: 3, link: link3 || LINK3 },
     ]
     const [sel, setSel] = useState("2")
     const [v2, setV2] = useState(false)
@@ -199,6 +247,8 @@ export default function CoussinGenoux(props) {
     const [mask, setMask] = useState(false)
     const [housse, setHousse] = useState(0)
     const [sac, setSac] = useState(false)
+    const [colors, setColors] = useState<string[]>(["violet", "violet", "violet"])
+    const setColor = (i: number, k: string) => setColors((cs) => cs.map((c, j) => (j === i ? k : c)))
     const off = OFFERS.find((o) => o.id === sel) || OFFERS[0]
     const price = off.p + (showV2 && v2 ? v2Price * off.q : 0)
 
@@ -244,12 +294,12 @@ export default function CoussinGenoux(props) {
 
     const add = () => {
         setErr("")
-        setCart({ ...off, price, v2: showV2 && v2, mask, housse, sac })
+        setCart({ ...off, price, v2: showV2 && v2, mask, housse, sac, colors: colors.slice(0, off.q) })
         track("AddToCart", { value: price + (mask ? MASK_PRICE : 0), currency: "EUR", content_ids: ["genou_" + off.id], content_type: "product" }, "add_to_cart")
     }
 
     const checkout = () => {
-        const key = `${cart?.id}_${cart?.mask ? 1 : 0}_${Math.min(2, cart?.housse || 0)}_${cart?.sac ? 1 : 0}`
+        const key = `${cart?.id}_${cart?.mask ? 1 : 0}_${Math.min(4, cart?.housse || 0)}_${cart?.sac ? 1 : 0}`
         const target = key.endsWith("_0_0_0") ? cart?.link : COMBO[key]
         if (!target || !/^https:\/\//.test(target)) {
             setErr("Le paiement n'est pas encore configuré pour cette offre.")
@@ -257,14 +307,14 @@ export default function CoussinGenoux(props) {
         }
         try {
             const u = new URL(target)
-            u.searchParams.set("client_reference_id", `atlas_genou_${key.replace(/_/g, "-")}`)
+            u.searchParams.set("client_reference_id", `atlas_genou_${key.replace(/_/g, "-")}_${(cart.colors || []).join("-")}`.slice(0, 190))
             const q = new URLSearchParams(window.location.search)
             ;["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach((k) => {
                 let v = q.get(k)
                 if (!v) try { v = localStorage.getItem(k) } catch (e) {}
                 if (v) u.searchParams.set(k, v.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 150))
             })
-            try { localStorage.setItem("ae_genou_last", JSON.stringify({ id: cart.id, value: cartTotal(cart), ts: Date.now() })) } catch (e) {}
+            try { localStorage.setItem("ae_genou_last", JSON.stringify({ id: cart.id, value: cartTotal(cart), colors: cart.colors, ts: Date.now() })) } catch (e) {}
             track("InitiateCheckout", { value: cartTotal(cart), currency: "EUR", content_ids: ["genou_" + cart.id], num_items: cart.q }, "begin_checkout")
             setTimeout(() => window.location.assign(u.toString()), 400)
         } catch (e) {
@@ -346,6 +396,18 @@ export default function CoussinGenoux(props) {
                     <div className="who" role="group" aria-label="Pour qui">
                         <button type="button" aria-pressed={sel === "1"} onClick={() => setSel("1")}>Pour moi</button>
                         <button type="button" aria-pressed={sel === "2"} onClick={() => setSel("2")}>Pour nous deux</button>
+                    </div>
+                    <div className="colors">
+                        {Array.from({ length: off.q }).map((_, i) => (
+                            <div key={i} className="crow">
+                                <div className="clab">{off.q > 1 ? `Coussin ${i + 1} · ` : "Couleur : "}<b>{colorName(colors[i])}</b></div>
+                                <div className="sw" role="radiogroup" aria-label={off.q > 1 ? `Couleur du coussin ${i + 1}` : "Couleur"}>
+                                    {COLORS.map((c) => (
+                                        <button key={c.k} type="button" role="radio" aria-checked={colors[i] === c.k} aria-label={c.n} title={c.n} onClick={() => setColor(i, c.k)} style={{ background: c.c }} />
+                                    ))}
+                                </div>
+                            </div>
+                        ))}
                     </div>
                     <label style={{ display: "flex", gap: 12, alignItems: "flex-start", border: "2px dashed #B91C1C", background: "#FEF2F2", borderRadius: 14, padding: "12px 14px", margin: "6px 0 10px", cursor: "pointer" }}>
                         <input type="checkbox" checked={mask} onChange={(e) => setMask(e.target.checked)} style={{ width: 22, height: 22, marginTop: 2, accentColor: "#B91C1C" }} />
@@ -459,7 +521,7 @@ export default function CoussinGenoux(props) {
                 <div className="drawer" onClick={(e) => { if (e.target === e.currentTarget) setCart(null) }}>
                     <div className="panel" role="dialog" aria-label="Panier">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><b style={{ fontSize: 20 }}>Votre panier</b><button className="pill" type="button" onClick={() => setCart(null)}>Fermer</button></div>
-                        <div className="line" style={{ marginTop: 16 }}><span>{cart.t}</span><span>{eur(cart.price)}</span></div>
+                        <div className="line" style={{ marginTop: 16 }}><span>{cart.t}{cart.colors && cart.colors.length ? <><br /><small style={{ color: "var(--mut)" }}>Couleur : {cart.colors.map(colorName).join(", ")}</small></> : null}</span><span>{eur(cart.price)}</span></div>
                         {cart.mask && <div className="line"><span>Masque de Sommeil 100% Occultant</span><span>{eur(MASK_PRICE)}</span></div>}
                         {cart.housse > 0 && <div className="line"><span>Housse de rechange × {cart.housse}</span><span>{eur(cart.housse * HOUSSE_PRICE)}</span></div>}
                         {cart.sac && <div className="line"><span>Sac de transport</span><span>{eur(SAC_PRICE)}</span></div>}
@@ -477,7 +539,7 @@ export default function CoussinGenoux(props) {
                             <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
                                 <button className="pill" type="button" aria-label="Retirer une housse" onClick={() => setCart({ ...cart, housse: Math.max(0, cart.housse - 1) })}>−</button>
                                 <b>{cart.housse}</b>
-                                <button className="pill" type="button" aria-label="Ajouter une housse" onClick={() => setCart({ ...cart, housse: Math.min(2, cart.housse + 1) })}>+</button>
+                                <button className="pill" type="button" aria-label="Ajouter une housse" onClick={() => setCart({ ...cart, housse: Math.min(4, cart.housse + 1) })}>+</button>
                             </div>
                         </div>
                         <div className="card" style={{ marginTop: 12 }}>
@@ -507,8 +569,11 @@ addPropertyControls(CoussinGenoux, {
     was1: { type: ControlType.Number, title: "Barré 1", defaultValue: 79.8, step: 0.1 },
     price2: { type: ControlType.Number, title: "Prix 2 coussins", defaultValue: 39.9, step: 0.1 },
     was2: { type: ControlType.Number, title: "Barré 2", defaultValue: 79.8, step: 0.1 },
+    price3: { type: ControlType.Number, title: "Prix 3 coussins", defaultValue: 79.8, step: 0.1 },
+    was3: { type: ControlType.Number, title: "Barré 3", defaultValue: 119.7, step: 0.1 },
     link1: { type: ControlType.String, title: "Stripe 1 coussin", defaultValue: "" },
     link2: { type: ControlType.String, title: "Stripe 2 coussins", defaultValue: "" },
+    link3: { type: ControlType.String, title: "Stripe 3 coussins", defaultValue: "" },
     showV2: { type: ControlType.Boolean, title: "Version Fraîcheur", defaultValue: false },
     v2Price: { type: ControlType.Number, title: "Prix V2 (+)", defaultValue: 5, step: 0.1 },
     deliveryText: { type: ControlType.String, title: "Livraison", defaultValue: "Livraison suivie offerte · 5 à 8 jours ouvrés" },
