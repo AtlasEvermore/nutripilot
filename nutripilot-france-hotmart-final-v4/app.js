@@ -2400,7 +2400,7 @@ function supportScreen() {
       <button class="today-card support-cta" data-support-open>${icon('help')}<span><b>${L('Discuter avec l’assistant')}</b><small>${L('Réponse immédiate, 24 h/24')}</small></span><em>→</em></button>
       <div class="section-label"><h3>${L('Questions fréquentes')}</h3></div>
       <div class="session-list">${FAQ.map(([q, a]) => `<details class="ex-card faq"><summary><span class="ex-main"><b>${esc(L(q))}</b></span><span class="guide-arrow">+</span></summary><p>${esc(L(a))}</p></details>`).join('')}</div>
-      <div class="day-card"><h3>${L('Écrire à l’équipe')}</h3><p class="screen-sub">${L('Nous répondons par e-mail, en général sous 24 h ouvrées.')}</p><a class="btn btn-ghost btn-wide" href="mailto:${esc(config.supportEmail)}">${esc(config.supportEmail)}</a></div>
+      <div class="day-card"><h3>${L('Écrire à l’équipe')}</h3><p class="screen-sub">${L('Nous répondons par e-mail, en général sous 24 h ouvrées.')}</p><a class="btn btn-ghost btn-wide" href="mailto:${esc(config.supportEmail)}">${icon('coach')} ${L('Écrire à l’équipe')}</a></div>
     </div>
     ${bottom('')}
   </div>`;
@@ -2416,7 +2416,7 @@ function supportSheet() {
     </div>
     ${supportMessages.length ? '' : `<div class="quick-row">${FAQ.slice(0, 3).map(([q]) => `<button class="mini-choice" data-support-quick="${esc(L(q))}">${esc(L(q))}</button>`).join('')}</div>`}
     <div class="chat-input"><input id="support-input" type="text" maxlength="600" placeholder="${L('Votre question…')}" autocomplete="off"><button class="btn btn-primary" data-support-send>${L('Envoyer')}</button></div>
-    <p class="fine center-fine">${L('Assistant automatique. Pour un problème de paiement : {email}', { email: esc(config.supportEmail) })}</p>`;
+    `;
 }
 
 async function sendSupport(text) {
@@ -2429,9 +2429,9 @@ async function sendSupport(text) {
     await aiGate('/api/support');
     const response = await fetch('/api/support', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: lang(), messages: supportMessages.slice(-8) }) });
     const data = await response.json();
-    supportMessages.push({ role: 'assistant', text: response.ok ? data.answer : (data.error || L('Écrivez-nous à {email}.', { email: config.supportEmail })) });
+    supportMessages.push({ role: 'assistant', text: response.ok ? data.answer : (data.error || L('Réessayez dans un instant.')) });
   } catch {
-    supportMessages.push({ role: 'assistant', text: L('Connexion impossible. Écrivez-nous à {email}.', { email: config.supportEmail }) });
+    supportMessages.push({ role: 'assistant', text: L('Réessayez dans un instant.') });
   }
   supportLoading = false;
   renderModal();
@@ -8972,7 +8972,7 @@ function access() {
         <div id="access-msg"></div>
         ${Billing.native() ? `<button class="link-btn center-fine" data-restore>${L('Restaurer mes achats')}</button>` : ''}
       </div>
-      <p class="fine center-fine">${L('Besoin d’aide ?')} ${esc(config.supportEmail)}</p>
+      <p class="fine center-fine"><button class="link-btn" data-go="support">${L('Besoin d’aide ?')} ${L('Aide & support')}</button></p>
     </div>
   </div>`;
 }
@@ -10062,7 +10062,10 @@ function applyNutritionAssessment(a) {
 
 function render() {
   if(modal?.type==='command') closeCommand(false);
-  document.querySelector('.modal-wrap')?.remove();
+  // A sheet the person has open stays open (with what they typed) when the screen behind it refreshes,
+  // e.g. when the store answers at start-up. Sheets are closed by setting modal = null first.
+  const keepSheet = modal && modal.type !== 'command' && document.querySelector('.modal-wrap');
+  if (!keepSheet) document.querySelector('.modal-wrap')?.remove();
   if (route !== 'sleep' && relaxRun) stopRelax();
   stopBarcodeCamera();
   guardRoute();
