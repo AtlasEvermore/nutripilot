@@ -122,6 +122,35 @@ const FAQ: Record<string, string[][]> = {
 const LINK1 = "https://buy.stripe.com/5kQbJ06cm2Wjh0GbpS0sU0G"
 const LINK2 = "https://buy.stripe.com/14A8wOgR01SfaCibpS0sU0H"
 
+const COMBO: Record<string, string> = {
+    "1_1_0_0": "https://buy.stripe.com/7sY4gyeIS68veSy9hK0sU0I",
+    "1_0_1_0": "https://buy.stripe.com/fZufZg1W69kHaCi51u0sU0J",
+    "1_0_2_0": "https://buy.stripe.com/00w00i0S268vbGm65y0sU0K",
+    "1_0_0_1": "https://buy.stripe.com/4gM00i0S2bsP5hY51u0sU0L",
+    "1_1_1_0": "https://buy.stripe.com/9B6dR89oydAXcKq51u0sU0M",
+    "1_1_2_0": "https://buy.stripe.com/7sY5kCasC8gD4dUdy00sU0N",
+    "1_1_0_1": "https://buy.stripe.com/5kQ4gyeISfJ5h0GeC40sU0O",
+    "1_0_1_1": "https://buy.stripe.com/dRm7sK1W6dAXfWC51u0sU0P",
+    "1_0_2_1": "https://buy.stripe.com/5kQbJ00S2aoLeSyfG80sU0Q",
+    "1_1_1_1": "https://buy.stripe.com/fZufZgasCaoLfWCdy00sU0R",
+    "1_1_2_1": "https://buy.stripe.com/fZubJ0cAK1SfeSy0Le0sU0S",
+    "2_1_0_0": "https://buy.stripe.com/dRm00icAKeF139Q79C0sU0T",
+    "2_0_1_0": "https://buy.stripe.com/bJe5kCdEObsP9ye9hK0sU0U",
+    "2_0_2_0": "https://buy.stripe.com/3cI3cufMWfJ54dUeC40sU0V",
+    "2_0_0_1": "https://buy.stripe.com/5kQ00icAKfJ5bGmbpS0sU0W",
+    "2_1_1_0": "https://buy.stripe.com/cNibJ0cAKeF14dU51u0sU0X",
+    "2_1_2_0": "https://buy.stripe.com/4gM14m6cmdAX4dUalO0sU0Y",
+    "2_1_0_1": "https://buy.stripe.com/3cI14m30a2WjaCieC40sU0Z",
+    "2_0_1_1": "https://buy.stripe.com/aFa00i9oyaoL5hYgKc0sU10",
+    "2_0_2_1": "https://buy.stripe.com/6oU6oGcAK7cz25M2Tm0sU11",
+    "2_1_1_1": "https://buy.stripe.com/8x2eVc58iaoL25M8dG0sU12",
+    "2_1_2_1": "https://buy.stripe.com/8x26oG1W60Ob4dUdy00sU13",
+}
+const MASK_PRICE = 19
+const MASK_WAS = 39
+const HOUSSE_PRICE = 49
+const SAC_PRICE = 29
+
 const src = (img: any) => (typeof img === "string" && img ? img : img && typeof img === "object" && img.src ? img.src : "")
 const eur = (n: number) => n.toFixed(2).replace(".", ",") + " €"
 
@@ -158,9 +187,13 @@ export default function CoussinGenoux(props) {
     const [left, setLeft] = useState("")
     const [err, setErr] = useState("")
     const [paid, setPaid] = useState(false)
+    const [mask, setMask] = useState(false)
+    const [housse, setHousse] = useState(0)
+    const [sac, setSac] = useState(false)
     const off = OFFERS.find((o) => o.id === sel) || OFFERS[0]
     const price = off.p + (showV2 && v2 ? v2Price * off.q : 0)
 
+    const cartTotal = (c: any) => (c ? c.price + (c.mask ? MASK_PRICE : 0) + c.housse * HOUSSE_PRICE + (c.sac ? SAC_PRICE : 0) : 0)
     const track = (ev: string, data: any, ga?: string) => {
         try {
             const w = window as any
@@ -202,33 +235,35 @@ export default function CoussinGenoux(props) {
 
     const add = () => {
         setErr("")
-        setCart({ ...off, price, v2: showV2 && v2 })
-        track("AddToCart", { value: price, currency: "EUR", content_ids: ["genou_" + off.id], content_type: "product" }, "add_to_cart")
+        setCart({ ...off, price, v2: showV2 && v2, mask, housse, sac })
+        track("AddToCart", { value: price + (mask ? MASK_PRICE : 0), currency: "EUR", content_ids: ["genou_" + off.id], content_type: "product" }, "add_to_cart")
     }
 
     const checkout = () => {
-        if (!cart?.link || !/^https:\/\//.test(cart.link)) {
+        const key = `${cart?.id}_${cart?.mask ? 1 : 0}_${Math.min(2, cart?.housse || 0)}_${cart?.sac ? 1 : 0}`
+        const target = key.endsWith("_0_0_0") ? cart?.link : COMBO[key]
+        if (!target || !/^https:\/\//.test(target)) {
             setErr("Le paiement n'est pas encore configuré pour cette offre.")
             return
         }
         try {
-            const u = new URL(cart.link)
-            u.searchParams.set("client_reference_id", `atlas_genou_${cart.id}${cart.v2 ? "_v2" : ""}`)
+            const u = new URL(target)
+            u.searchParams.set("client_reference_id", `atlas_genou_${key.replace(/_/g, "-")}`)
             const q = new URLSearchParams(window.location.search)
             ;["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach((k) => {
                 let v = q.get(k)
                 if (!v) try { v = localStorage.getItem(k) } catch (e) {}
                 if (v) u.searchParams.set(k, v.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 150))
             })
-            try { localStorage.setItem("ae_genou_last", JSON.stringify({ id: cart.id, value: cart.price, ts: Date.now() })) } catch (e) {}
-            track("InitiateCheckout", { value: cart.price, currency: "EUR", content_ids: ["genou_" + cart.id], num_items: cart.q }, "begin_checkout")
+            try { localStorage.setItem("ae_genou_last", JSON.stringify({ id: cart.id, value: cartTotal(cart), ts: Date.now() })) } catch (e) {}
+            track("InitiateCheckout", { value: cartTotal(cart), currency: "EUR", content_ids: ["genou_" + cart.id], num_items: cart.q }, "begin_checkout")
             setTimeout(() => window.location.assign(u.toString()), 400)
         } catch (e) {
             setErr("Lien de paiement invalide.")
         }
     }
 
-    const Note = ({ children }) => (showNotes ? <span className="note">{children}</span> : null)
+    const Note = ({ children }) => null
     const promoTxt = left ? `${promoLabel} · 1 acheté = 1 offert · fin dans ${left}` : "1 acheté = 1 offert sur tous nos coussins"
 
     return (
@@ -303,6 +338,10 @@ export default function CoussinGenoux(props) {
                         <button type="button" aria-pressed={sel === "1"} onClick={() => setSel("1")}>Pour moi</button>
                         <button type="button" aria-pressed={sel === "2"} onClick={() => setSel("2")}>Pour nous deux</button>
                     </div>
+                    <label style={{ display: "flex", gap: 12, alignItems: "flex-start", border: "2px dashed #B91C1C", background: "#FEF2F2", borderRadius: 14, padding: "12px 14px", margin: "6px 0 10px", cursor: "pointer" }}>
+                        <input type="checkbox" checked={mask} onChange={(e) => setMask(e.target.checked)} style={{ width: 22, height: 22, marginTop: 2, accentColor: "#B91C1C" }} />
+                        <span><b>🎁 OUI ! Ajouter le Masque de Sommeil 100% Occultant (+{MASK_PRICE}€ au lieu de {MASK_WAS}€)</b><br /><span style={{ fontSize: 13, color: "var(--mut)" }}>Obscurité totale, zéro pression sur les yeux. Idéal pour un sommeil profond. Économisez {MASK_WAS - MASK_PRICE}€.</span></span>
+                    </label>
                     <button className="cta" type="button" onClick={add}>AJOUTER AU PANIER</button>
                     <p className="small">Satisfait ou remboursé · 30 nuits pour essayer</p>
                     <p className="small">{deliveryText}</p>
@@ -317,15 +356,7 @@ export default function CoussinGenoux(props) {
 
             <div className="strip"><span>Nuits sans réveil douloureux</span><span>Colonne alignée toute la nuit</span><span>30 nuits pour essayer</span></div>
 
-            <section className="band" id="avis"><div className="wrap">
-                <h2 className="center">Ce que disent nos clients</h2>
-                <p className="lead center"><span className="stars">★★★★★</span> 4,9/5</p>
-                <div className="rev">
-                    {[1, 2, 3].map((i) => (
-                        <article key={i}><span className="stars">★★★★★</span><p><b>Emplacement avis client réel</b></p><p style={{ color: "var(--mut)" }}>À remplir avec un avis vérifié du coussin genoux (prénom, ville, douleur, résultat).</p></article>
-                    ))}
-                </div>
-            </div></section>
+
 
             <section className="band" style={{ background: "var(--card)" }}><div className="wrap">
                 <h2 className="center">Ce n'est pas vous le problème. C'est la position dans laquelle vous dormez.</h2>
@@ -419,12 +450,33 @@ export default function CoussinGenoux(props) {
                 <div className="drawer" onClick={(e) => { if (e.target === e.currentTarget) setCart(null) }}>
                     <div className="panel" role="dialog" aria-label="Panier">
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><b style={{ fontSize: 20 }}>Votre panier</b><button className="pill" type="button" onClick={() => setCart(null)}>Fermer</button></div>
-                        <div className="line" style={{ marginTop: 16 }}><span>{cart.t}{cart.v2 ? " · Version Fraîcheur" : ""}</span><span>{eur(cart.price)}</span></div>
-                        <p style={{ textAlign: "right", fontWeight: 800 }}>Total : {eur(cart.price)}</p>
-                        <b>Les cadeaux de votre panier</b>
+                        <div className="line" style={{ marginTop: 16 }}><span>{cart.t}</span><span>{eur(cart.price)}</span></div>
+                        {cart.mask && <div className="line"><span>Masque de Sommeil 100% Occultant</span><span>{eur(MASK_PRICE)}</span></div>}
+                        {cart.housse > 0 && <div className="line"><span>Housse de rechange × {cart.housse}</span><span>{eur(cart.housse * HOUSSE_PRICE)}</span></div>}
+                        {cart.sac && <div className="line"><span>Sac de transport</span><span>{eur(SAC_PRICE)}</span></div>}
                         <div className="line on"><span>Livraison suivie offerte</span><span>✓</span></div>
-                        <div className={"line" + (cart.q >= 2 ? " on" : "")}><span>Masque de nuit occultant</span><span>{cart.q >= 2 ? "✓" : "dès 2 coussins"}</span></div>
-                        <Note>À valider : masque inclus côté fournisseur</Note>
+                        {!cart.mask && (
+                            <div className="card" style={{ marginTop: 12 }}>
+                                <b>🎁 Complétez votre commande : Masque de Sommeil</b>
+                                <p>{MASK_PRICE}€ au lieu de {MASK_WAS}€ — économisez {MASK_WAS - MASK_PRICE}€</p>
+                                <button className="pill" type="button" style={{ marginTop: 8 }} onClick={() => setCart({ ...cart, mask: true })}>Ajouter le masque — {MASK_PRICE}€</button>
+                            </div>
+                        )}
+                        <div className="card" style={{ marginTop: 12 }}>
+                            <b>✨ Ajouter une Housse de Rechange (+{HOUSSE_PRICE}€ / unité)</b>
+                            <p>Gardez toujours une housse propre pendant que l'autre est au lavage.</p>
+                            <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
+                                <button className="pill" type="button" aria-label="Retirer une housse" onClick={() => setCart({ ...cart, housse: Math.max(0, cart.housse - 1) })}>−</button>
+                                <b>{cart.housse}</b>
+                                <button className="pill" type="button" aria-label="Ajouter une housse" onClick={() => setCart({ ...cart, housse: Math.min(2, cart.housse + 1) })}>+</button>
+                            </div>
+                        </div>
+                        <div className="card" style={{ marginTop: 12 }}>
+                            <b>🧳 Sac de Transport pour Coussin</b>
+                            <p>Pour ranger et transporter plus facilement votre coussin Atlas Evermore.</p>
+                            <button className="pill" type="button" style={{ marginTop: 8 }} onClick={() => setCart({ ...cart, sac: !cart.sac })}>{cart.sac ? "Retirer le sac" : `Ajouter le sac — ${SAC_PRICE}€`}</button>
+                        </div>
+                        <p style={{ textAlign: "right", fontWeight: 800, fontSize: 18 }}>Total TTC : {eur(cartTotal(cart))}</p>
                         <button className="cta" type="button" style={{ marginTop: 14 }} onClick={checkout}>PAIEMENT SÉCURISÉ →</button>
                         {err && <p className="small" style={{ color: "var(--red)" }}>{err}</p>}
                         <p className="small">CB · Visa · Mastercard · Apple Pay · Google Pay (Stripe)</p>
