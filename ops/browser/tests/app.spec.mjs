@@ -620,3 +620,109 @@ test('Day appearance remains across routes and reload and restores the original 
   await expect(html).toHaveAttribute('data-appearance','night');
   expect(await page.locator('body').evaluate(body=>getComputedStyle(body).backgroundColor)).toBe(background);
 });
+
+async function runAssessment(page, answers = {}) {
+  await page.locator('[data-as-next]').click(); // intro
+  for (let guard = 0; guard < 60; guard++) {
+    if (await page.locator('[data-as-finish]').count()) return;
+    const q = page.locator('[data-as-step]');
+    await expect(q).toHaveCount(1);
+    const id = await q.getAttribute('data-as-step');
+    const want = answers[id];
+    if (await page.locator('#as-kg').count()) {
+      if (want && want.kg) { await page.locator('#as-kg').fill(String(want.kg)); await page.locator('#as-reps').fill(String(want.reps)); await page.locator('[data-as-next]').click(); }
+      else await page.locator('[data-as-skip]').click();
+    } else if (await page.locator('[data-as-m]').count()) {
+      const picks = want || [(await page.locator('[data-as-m="none"]').count()) ? 'none' : await page.locator('[data-as-m]').first().getAttribute('data-as-m')];
+      for (const v of picks) await page.locator(`[data-as-m="${v}"]`).click();
+      await page.locator('[data-as-next]').click();
+    } else {
+      const preselected = page.locator('[data-as-v].selected');
+      const option = want ? page.locator(`[data-as-v="${want}"]`) : (await preselected.count()) ? preselected.first() : page.locator('[data-as-v]').first();
+      await option.click();
+    }
+    // Never two screens drawn on top of each other.
+    await expect(page.locator('.onboard.assess')).toHaveCount(1);
+  }
+  throw new Error('assessment did not finish');
+}
+
+test('Personalised assessment reuses the first questionnaire, adjusts the plan and saves the anamnesis', async ({ page }) => {
+  test.setTimeout(90000);
+  // UI-only scenario: the identity response is simulated, as in the workspace test.
+  await seed(page, 'pt', { premium: true, accessToken: 'synthetic-interface-only', subscriptionPlan: 'complete_annual', profile: { name: 'Browser Test', age: 35, height: 178, weight: 84, target: 78, goal: 'lose', sex: 'male', activity: 1.55, mealsPerDay: 3, dailyKcal: 2100, protein: 150, allergies: 'lactose', cooking: '15-30 min', budget: 'standard', trainPlace: 'gym', trainLevel: 'advanced', trainDays: 3, sessionLength: 45, goalSet: true } });
+  await page.route('**/api/access/status', r => r.fulfill({ status: 200, json: { premium: true, plan: 'complete_annual', email: 'interface@example.invalid' } }));
+  await page.route('**/api/user/state', r => r.fulfill({ status: 200, json: { state: null } }));
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/#training');
+  await expect(page.locator('[data-assess="training"]')).toContainText('Crie sua avaliação personalizada');
+  await expect(page.locator('[data-assess="training"]')).not.toContainText('min');
+  await page.locator('[data-assess="training"]').click();
+  await expect(page.locator('.assess-intro')).toContainText('perguntas');
+  const parq = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`parq${i}`, 'no']));
+  await runAssessment(page, { ...parq, limits: ['knee'], bench: { kg: 80, reps: 8 }, rir: '1-2' });
+  await expect(page.locator('.assess-changes')).toContainText('72,5 kg');
+  const training = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('nutripilot_v7')); const program = s.customPrograms.find((x) => x.id === s.workoutProgram); return { loads: s.startLoads, days: s.trainingWeekdays, saved: s.anamnesis.training, ex: program.sessions.flatMap((x) => x.ex.map((e) => e[0])) }; });
+  expect(training.loads.bench).toBe(72.5);
+  expect(training.days).toEqual([1, 3, 5]);
+  expect(training.saved.fromMain).toEqual(expect.arrayContaining(['days', 'time', 'equip']));
+  expect(training.saved.a.parq0).toBe('no');
+  expect(training.saved.a.limits).toEqual(['knee']);
+  expect(training.ex.some((id) => ['lunge', 'split-squat', 'step-up', 'leg-ext'].includes(id))).toBe(false);
+  await page.locator('[data-as-finish]').click();
+  await expect(page).toHaveURL(/#training$/);
+  await page.locator('[data-assess-review="training"]').click();
+  await expect(page.locator('.assess-answers li')).not.toHaveCount(0);
+  await page.goto('/#program');
+  await page.locator('[data-assess="nutrition"]').click();
+  // Allergies, budget and cooking time come from the first questionnaire and are never asked again.
+  await runAssessment(page, { dislikes: ['mushrooms'], loves: ['chicken'], dinner: '19:30', eatOut: '3', water: 'low', skill: 'beginner', batch: 'batch', lunchbox: 'daily' });
+  await expect(page.locator('.assess-changes')).toContainText('19:30');
+  const nutrition = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('nutripilot_v7')); const meals = s.weekPlan.flatMap((d) => d.meals); return { allergies: s.profile.allergies, out: meals.filter((m) => m.restaurant).length, water: s.waterGoal, mushrooms: meals.some((m) => (m.ingredients || []).some((i) => i.name === 'Champignons')), asked: Object.keys(s.anamnesis.nutrition.a) }; });
+  expect(nutrition.allergies).toBe('lactose');
+  expect(nutrition.out).toBe(3);
+  expect(nutrition.water).toBe(3000);
+  expect(nutrition.mushrooms).toBe(false);
+  expect(nutrition.asked).not.toContain('allergies');
+  await page.goto('/#profile');
+  await expect(page.locator('.pf-anamnesis [data-assess-review]')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});
+
+test('Sleep, menopause, supplements and vitamins anamneses save answers, adjust their space and stay editable', async ({ page }) => {
+  test.setTimeout(120000);
+  await seed(page, 'pt', { premium: true, accessToken: 'synthetic-interface-only', subscriptionPlan: 'complete_annual', profile: { name: 'Browser Test', age: 47, height: 165, weight: 72, target: 66, goal: 'lose', sex: 'female', activity: 1.4, mealsPerDay: 3, dailyKcal: 1700, protein: 110, goalSet: true } });
+  await page.route('**/api/access/status', r => r.fulfill({ status: 200, json: { premium: true, plan: 'complete_annual', email: 'interface@example.invalid' } }));
+  await page.route('**/api/user/state', r => r.fulfill({ status: 200, json: { state: null } }));
+  const errors = []; page.on('pageerror', error => errors.push(error.message));
+  const flows = [
+    ['sleep', '#sleep', { bed: '23:30', wake: '06:30', caffeine: 'late', screens: 'daily', snore: 'yes', disturb: ['thoughts'] }],
+    ['menopause', '#menopause', { stage: 'irregular' }],
+    ['supplements', '#supplements', { pregnant: 'no' }],
+    ['nutrients', '#nutrients', {}],
+  ];
+  for (const [mod, route, answers] of flows) {
+    await page.goto('/' + route);
+    const card = page.locator(`[data-assess="${mod}"]`).first();
+    await expect(card, mod).toBeVisible();
+    await card.click();
+    await runAssessment(page, answers);
+    await expect(page.locator('.assess-changes li').first(), mod).toBeVisible();
+    // Nothing overlaps on the summary: every change line sits inside the screen.
+    const clipped = await page.locator('.assess-changes li').evaluateAll(els => els.some(el => { const r = el.getBoundingClientRect(); return r.left < -1 || r.right > document.documentElement.clientWidth + 1; }));
+    expect(clipped, mod).toBe(false);
+    await page.locator('[data-as-finish]').click();
+    const saved = await page.evaluate((m) => JSON.parse(localStorage.getItem('nutripilot_v7')).anamnesis?.[m], mod);
+    expect(saved?.a, mod).toBeTruthy();
+    await expect(page.locator(`[data-assess-review="${mod}"]`).first(), mod).toBeVisible();
+  }
+  const sleep = await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')).sleepPrefs);
+  expect(sleep.bed).toBe('23:30');
+  await page.goto('/#profile');
+  await expect(page.locator('.pf-anamnesis [data-assess-review]')).toHaveCount(4);
+  await expect(page.locator('.pf-anamnesis [data-assess]')).toHaveCount(2);
+  // Review and update: the saved answers come back preselected.
+  await page.locator('.pf-anamnesis [data-assess-review="sleep"]').click();
+  await expect(page.locator('.assess-answers li')).not.toHaveCount(0);
+  expect(errors).toEqual([]);
+});

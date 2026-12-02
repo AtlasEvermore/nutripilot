@@ -4469,6 +4469,54 @@ html.cosmos[data-appearance=day] .plans-steps i{color:#2f5a08;border-color:#9fbc
 html.cosmos[data-appearance=day] .pl-txt b{filter:brightness(.8) saturate(1.1)}
 html.cosmos[data-appearance=day] :is(.app-head,.quantum-workspace .app-head){background:#cbd6e2!important}
 
+/* 27.0 Avaliação completa: entry card, one question per screen and the summary of changes. */
+.onboard.assess{grid-template-columns:1fr}
+.onboard.assess .onboard-main{max-width:640px;width:100%;margin:0 auto;padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.assess-group{display:inline-block;margin-bottom:10px;font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--cy,#5eead4)}
+.assess .question h1{font-size:clamp(23px,6.2vw,31px);line-height:1.18;overflow-wrap:break-word;hyphens:manual;letter-spacing:-.01em}
+.assess-multi{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}
+.assess-multi .option{min-height:52px}
+.assess-lift{display:grid;gap:14px;margin-top:6px}
+.assess-lift label{display:grid;gap:6px;font-weight:700}
+.assess-lift .number-entry{max-width:100%}
+.assess-done .info-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:var(--lime,#c4fc7f);color:#10200a}
+.assess-done .info-icon .ico{width:28px;height:28px}
+.assess-changes{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:10px}
+.assess-changes li{display:grid;gap:4px;padding:13px 15px;border-radius:14px;border:1px solid rgba(148,201,233,.22);background:rgba(20,40,58,.55);overflow-wrap:anywhere}
+.assess-changes b{font-size:15px;line-height:1.35}
+.assess-changes small{font-size:13px;line-height:1.4;color:var(--muted,#a7bacb)}
+.assess-card{display:grid;grid-template-columns:40px minmax(0,1fr) 18px;gap:12px;align-items:center;width:100%;margin:4px 0 14px;padding:14px;border-radius:18px;text-align:start;color:inherit;cursor:pointer;
+  background:linear-gradient(135deg,rgba(196,252,127,.16),rgba(94,234,212,.1));border:1px solid rgba(196,252,127,.45);min-height:64px}
+.assess-card>.ico:first-child{width:40px;height:40px;padding:9px;border-radius:12px;background:var(--lime,#c4fc7f);color:#10200a}
+.assess-card b{display:block;font-size:15px;line-height:1.3}
+.assess-card small{display:block;margin-top:3px;font-size:12.5px;line-height:1.4;opacity:.85}
+.assess-caution{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start;margin:4px 0 12px;padding:12px 14px;border-radius:14px;background:rgba(255,181,186,.12);border:1px solid rgba(255,181,186,.4)}
+.assess-caution .ico{width:24px;height:24px;color:#ffb5ba}
+.assess-caution b{display:block}
+.assess-caution small{display:block;margin-top:2px;line-height:1.4}
+.plan-out{display:flex;gap:8px;align-items:flex-start;margin:8px 0 0;font-size:13px;line-height:1.45;opacity:.9}
+.plan-out .ico{flex:none;width:16px;height:16px;margin-top:2px}
+html.cosmos[data-appearance=day] .assess-card{background:linear-gradient(135deg,#eef9e2,#e2f4f3);border-color:#9fcf6a;color:#112a3b}
+html.cosmos[data-appearance=day] .assess-card>.ico:first-child{background:#bfea56;color:#142d0a}
+html.cosmos[data-appearance=day] .assess-changes li{background:#fff;border-color:#bfd5dd}
+html.cosmos[data-appearance=day] .assess-changes small{color:#3a5668}
+html.cosmos[data-appearance=day] .assess-group{color:#0a6276}
+html.cosmos[data-appearance=day] .assess-caution{background:#fdecee;border-color:#e9a9b0;color:#4a1a22}
+html.cosmos[data-appearance=day] .assess-caution .ico{color:#a3283b}
+.assess-answers li small{font-size:13px;line-height:1.35}
+.assess-answers li b{font-size:15px}
+.assess-card.done>.ico:first-child{background:var(--cy,#5eead4);color:#06222a}
+.pf-anamnesis{display:grid;gap:10px;margin-bottom:6px}
+html.cosmos[data-appearance=day] .assess-card.done>.ico:first-child{background:#cfeef0;color:#0a5f73}
+.assess-intro .info-icon{display:grid;place-items:center;width:58px;height:58px;border-radius:18px;background:var(--lime,#c4fc7f);color:#10200a;margin-bottom:14px}
+.assess-intro .info-icon .ico{width:28px;height:28px}
+.assess-intro p{font-size:17px;line-height:1.55}
+.assess-intro .fine{font-size:13px;opacity:.85}
+.nut-watch{display:grid;gap:8px;margin:0 0 14px;padding:12px 14px;border-radius:16px;border:1px solid rgba(196,252,127,.35);background:rgba(196,252,127,.07)}
+.nut-watch>small{font:700 11px/1.2 ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--cy,#5eead4)}
+.nut-watch>div{display:flex;flex-wrap:wrap;gap:8px}
+html.cosmos[data-appearance=day] .nut-watch{background:#eef8e4;border-color:#a8d27a}
+html.cosmos[data-appearance=day] .nut-watch>small{color:#0a6276}
 /* 28.0 · Uma journée avec NutriPilot: 24 h dial on Mes apps (replaces the Atlas orbit). */
 .day-pulse{--dp-day-a:#ffd27a;--dp-day-b:#c8ff3e;--dp-night:#6b5cf0;--dp-ink:#eaf6ff;--dp-soft:rgba(214,236,255,.62);--dp-line:rgba(214,236,255,.28);position:relative;margin:26px 0 8px;padding:20px 16px 16px;border-radius:28px;border:1px solid rgba(126,249,255,.16);background:radial-gradient(90% 60% at 50% 38%,rgba(107,92,240,.16),transparent 70%),linear-gradient(170deg,rgba(14,22,48,.92),rgba(5,9,22,.96));box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 30px 60px -36px rgba(0,0,0,.8);overflow:hidden;isolation:isolate}
 .dp-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -4550,3 +4598,9 @@ html.cosmos[data-appearance=day] .holo-plan .period-toggle{background:#eef3f5;bo
 html.cosmos[data-appearance=day] .hp-mod{background:#fff;border:1px solid #d8e5eb;color:#1d3a4c;box-shadow:0 2px 6px -3px rgba(15,36,54,.15)}
 html.cosmos[data-appearance=day] .hp-mod .ico{color:var(--mcl,#1d4357);filter:none}
 html.cosmos[data-appearance=day] .hp-restore{border-color:#c6d8e0;background:#fff;color:#0f4c5c}
+/* 27.9 Avaliação: the weight/reps step stays inside small phones (320 px). */
+.onboard.assess .onboard-main{min-width:0;max-width:100%}
+.assess-lift label,.assess-lift .number-entry{min-width:0}
+.assess-lift .number-entry{display:flex;align-items:center;gap:10px}
+.assess-lift .input-big{flex:1 1 auto;min-width:0;width:100%}
+.assess-lift .number-entry .unit{flex:none}
