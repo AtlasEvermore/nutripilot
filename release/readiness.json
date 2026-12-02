@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "e09f62d6b72db7174928d2755fc510b041e85f2a",
+  "applicationTree": "b56aeba1e124dd191ce942f8c1289bb2a860a6e7",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-02T02:17:03Z",
+        "verifiedAt": "2026-12-02T02:41:54Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-02.md: árvore e09f62d6b72db7174928d2755fc510b041e85f2a (conta: saída completa, vínculo de e-mail e rolagem do botão Descubra; somente interface, pedido do proprietário): npm run check, npm test (103) e 90 testes de navegador Chromium aprovados."
+          "release/PREPARE_EVIDENCE_2026-12-02.md: árvore b56aeba1e124dd191ce942f8c1289bb2a860a6e7 (conta, menu sem e-mail pessoal, folhas abertas preservadas; somente interface, pedido do proprietário): npm run check, npm test (103) e 90 testes de navegador Chromium aprovados."
         ]
       },
       "expiry_alert": {
