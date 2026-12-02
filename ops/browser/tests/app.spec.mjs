@@ -777,10 +777,15 @@ test('In the iPhone app, linking an e-mail keeps the App Store subscription and 
   await page.route('**/api/access/verify', r => r.fulfill({ status: 200, json: { ok: true, premium: false, token: 'synthetic-account' } }));
   await page.route('**/api/iap/verify', async r => { const auth = r.request().headers().authorization || ''; await r.fulfill({ status: 200, json: auth.includes('synthetic-account') ? { ok: true, premium: true, email: 'pessoa@example.invalid', plan: 'complete_annual', token: 'synthetic-linked' } : { ok: true, premium: true, device: true, token: 'synthetic-device' } }); });
   await page.goto('/#settings');
+  // The store connection finishes at start-up (it may refresh the screen once).
+  await page.waitForFunction(() => window.NutriPilotNative && window.NutriPilotNative.purchase);
+  await page.waitForLoadState('networkidle');
   await page.locator('[data-drawer]').first().click();
   await page.locator('.drawer-account [data-signin="email"]').click();
   await page.locator('#acc-email').fill('pessoa@example.invalid');
   await page.locator('[data-acc-send]').click();
+  await page.locator('#acc-code, .modal-wrap .warn:not(.success)').first().waitFor();
+  if (!(await page.locator('#acc-code').count())) console.log('account sheet:', await page.locator('.modal-wrap').innerText());
   await page.locator('#acc-code').fill('123456');
   await page.locator('[data-acc-verify]').click();
   await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem('nutripilot_v7')))).accessToken).toBe('synthetic-linked');
