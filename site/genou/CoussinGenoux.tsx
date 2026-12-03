@@ -86,7 +86,14 @@ const CSS = `
 .gx .sticky .cta{margin:0;min-height:48px;font-size:15px;flex:1 1 auto}
 .gx .sticky>div{flex:0 0 auto;white-space:nowrap;line-height:1.25}
 .gx .drawer{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:flex-end;z-index:60}
-.gx .panel{width:min(420px,100%);background:var(--bg);height:100%;padding:20px;overflow:auto}
+.gx .panel{width:min(420px,100%);background:var(--bg);height:100%;display:flex;flex-direction:column}
+.gx .panel .pb{flex:1 1 auto;overflow:auto;padding:20px 20px 12px;-webkit-overflow-scrolling:touch}
+.gx .panel .pf{flex:0 0 auto;border-top:1px solid var(--line);background:var(--card);padding:12px 20px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(0,0,0,.06)}
+.gx .panel .pf .tot{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:18px}
+.gx .ptot{font-size:15px;margin:2px 0 6px;color:var(--ink)}
+.gx .ptot b{color:var(--green)}
+@keyframes aepulse{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
+.gx .bump{display:inline-block;animation:aepulse .35s ease}
 .gx .line{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);margin:6px 0;font-size:14px;background:var(--card)}
 .gx .line.on{border-color:var(--green);background:var(--gsoft);font-weight:700}
 @media(max-width:860px){.gx .buy{grid-template-columns:minmax(0,1fr)}.gx .tl,.gx .steps{grid-template-columns:minmax(0,1fr)}.gx .trust{grid-template-columns:repeat(2,minmax(0,1fr))}.gx .sticky{display:flex}}
@@ -300,6 +307,7 @@ export default function CoussinGenoux(props) {
         }
     }, [img])
     const [cart, setCart] = useState<any>(null)
+    const [open, setOpen] = useState(false)
     const [tab, setTab] = useState("Produit")
     const [left, setLeft] = useState("")
     const [err, setErr] = useState("")
@@ -312,6 +320,7 @@ export default function CoussinGenoux(props) {
     const off = OFFERS.find((o) => o.id === sel) || OFFERS[0]
     const price = off.p + (showV2 && v2 ? v2Price * off.q : 0)
 
+    const pageTotal = price + (mask ? MASK_PRICE : 0)
     const cartTotal = (c: any) => (c ? c.price + (c.mask ? MASK_PRICE : 0) + c.housse * HOUSSE_PRICE + (c.sac ? SAC_PRICE : 0) : 0)
     // Lignes du panier pour GA4 (rapports e-commerce) et Meta (contents)
     const cartItems = (c: any) => {
@@ -395,6 +404,7 @@ export default function CoussinGenoux(props) {
         setErr("")
         const c = { ...off, price, v2: showV2 && v2, mask, housse, sac, colors: colors.slice(0, off.q) }
         setCart(c)
+        setOpen(true)
         track("AddToCart", cartTotal(c), cartItems(c), "add_to_cart")
     }
 
@@ -444,7 +454,7 @@ export default function CoussinGenoux(props) {
             )}
             <header>
                 <div className="logo">{brandName}</div>
-                <button className="pill" type="button" onClick={() => cart && setCart({ ...cart })}>Panier ({cart ? cart.q : 0})</button>
+                <button className="pill" type="button" onClick={() => cart && setOpen(true)}>Panier ({cart ? cart.q : 0})</button>
             </header>
 
             <section className="buy" id="produit">
@@ -495,6 +505,7 @@ export default function CoussinGenoux(props) {
                     <div className="rate"><span className="stars">★★★★★</span><b>4,9/5</b><span style={{ color: "var(--mut)" }}>· 4.832 avis clients Atlas Evermore</span><span className="demand">Forte demande</span></div>
                     <Note>À valider : avis de la marque, pas encore du coussin genoux</Note>
                     <div className="price"><span className="now">{eur(price)}</span><s>{eur(off.w)}</s><span className="off">-{Math.round((1 - off.p / off.w) * 100)}%</span></div>
+                    {mask && <div className="ptot">Total avec le masque : <b key={pageTotal} className="bump">{eur(pageTotal)}</b></div>}
                     <div className="ben">
                         <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v18M7 8h10M7 16h10" /></svg>Hanches et dos alignés</div>
                         <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="8" cy="12" r="4" /><circle cx="16" cy="12" r="4" /></svg>Genoux qui ne s'écrasent plus</div>
@@ -534,7 +545,7 @@ export default function CoussinGenoux(props) {
                         <input type="checkbox" checked={mask} onChange={(e) => setMask(e.target.checked)} style={{ width: 22, height: 22, marginTop: 2, accentColor: "#B91C1C" }} />
                         <span><b>🎁 OUI ! Ajouter le Masque de Sommeil 100% Occultant (+{MASK_PRICE}€ au lieu de {MASK_WAS}€)</b><br /><span style={{ fontSize: 13, color: "var(--mut)" }}>Obscurité totale, zéro pression sur les yeux. Idéal pour un sommeil profond. Économisez {MASK_WAS - MASK_PRICE}€.</span></span>
                     </label>
-                    <button className="cta" type="button" onClick={add}>AJOUTER AU PANIER</button>
+                    <button className="cta" type="button" onClick={add}>AJOUTER AU PANIER · <span key={pageTotal} className="bump">{eur(pageTotal)}</span></button>
                     <p className="small">Satisfait ou remboursé · 60 nuits pour essayer</p>
                     <p className="small">{deliveryText}</p>
                     <Note>À valider : délai réel du fournisseur</Note>
@@ -636,12 +647,13 @@ export default function CoussinGenoux(props) {
                 <p style={{ textAlign: "center", opacity: 0.6, fontSize: 13, margin: 0 }}>© 2026 Atlas Evermore</p>
             </footer>
 
-            <div className="sticky"><div><b>{eur(price)}</b><div style={{ fontSize: 12, color: "var(--mut)" }}>2e à −50 %</div></div><button className="cta" type="button" onClick={add}>AJOUTER AU PANIER</button></div>
+            <div className="sticky"><div><b key={pageTotal} className="bump">{eur(pageTotal)}</b><div style={{ fontSize: 12, color: "var(--mut)" }}>{mask ? "masque inclus" : "2e à −50 %"}</div></div><button className="cta" type="button" onClick={add}>AJOUTER AU PANIER</button></div>
 
-            {cart && (
-                <div className="drawer" onClick={(e) => { if (e.target === e.currentTarget) setCart(null) }}>
+            {cart && open && (
+                <div className="drawer" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false) }}>
                     <div className="panel" role="dialog" aria-label="Panier">
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><b style={{ fontSize: 20 }}>Votre panier</b><button className="pill" type="button" onClick={() => setCart(null)}>Fermer</button></div>
+                        <div className="pb">
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><b style={{ fontSize: 20 }}>Votre panier</b><button className="pill" type="button" onClick={() => setOpen(false)}>Fermer</button></div>
                         <div className="line" style={{ marginTop: 16 }}><span>{cart.t}{cart.colors && cart.colors.length ? <><br /><small style={{ color: "var(--mut)" }}>Couleur : {cart.colors.map(colorName).join(", ")}</small></> : null}</span><span>{eur(cart.price)}</span></div>
                         {cart.mask && <div className="line"><span>Masque de Sommeil 100% Occultant</span><span>{eur(MASK_PRICE)}</span></div>}
                         {cart.housse > 0 && <div className="line"><span>Housse de rechange × {cart.housse}</span><span>{eur(cart.housse * HOUSSE_PRICE)}</span></div>}
@@ -668,10 +680,13 @@ export default function CoussinGenoux(props) {
                             <p>Pour ranger et transporter plus facilement votre coussin Atlas Evermore.</p>
                             <button className="pill" type="button" style={{ marginTop: 8 }} onClick={() => setCart({ ...cart, sac: !cart.sac })}>{cart.sac ? "Retirer le sac" : `Ajouter le sac — ${SAC_PRICE}€`}</button>
                         </div>
-                        <p style={{ textAlign: "right", fontWeight: 800, fontSize: 18 }}>Total TTC : {eur(cartTotal(cart))}</p>
-                        <button className="cta" type="button" style={{ marginTop: 14 }} onClick={checkout}>PAIEMENT SÉCURISÉ →</button>
-                        {err && <p className="small" style={{ color: "var(--red)" }}>{err}</p>}
-                        <p className="small">CB · Visa · Mastercard · Apple Pay · Google Pay (Stripe)</p>
+                        </div>
+                        <div className="pf">
+                            <div className="tot"><span>Total TTC</span><span key={cartTotal(cart)} className="bump">{eur(cartTotal(cart))}</span></div>
+                            <button className="cta" type="button" style={{ marginTop: 10 }} onClick={checkout}>PAIEMENT SÉCURISÉ · {eur(cartTotal(cart))} →</button>
+                            {err && <p className="small" style={{ color: "var(--red)" }}>{err}</p>}
+                            <p className="small" style={{ margin: "6px 0 0" }}>CB · Visa · Mastercard · Apple Pay · Google Pay (Stripe)</p>
+                        </div>
                     </div>
                 </div>
             )}
