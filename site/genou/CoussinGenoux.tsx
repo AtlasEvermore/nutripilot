@@ -260,17 +260,50 @@ export default function CoussinGenoux(props) {
     const price = off.p + (showV2 && v2 ? v2Price * off.q : 0)
 
     const cartTotal = (c: any) => (c ? c.price + (c.mask ? MASK_PRICE : 0) + c.housse * HOUSSE_PRICE + (c.sac ? SAC_PRICE : 0) : 0)
-    const track = (ev: string, data: any, ga?: string) => {
+    // Lignes du panier pour GA4 (rapports e-commerce) et Meta (contents)
+    const cartItems = (c: any) => {
+        if (!c) return []
+        const it: any[] = [{ item_id: "coussin_" + c.id, item_name: productName + " — " + c.t, item_brand: "Atlas Evermore", item_category: "Sommeil", item_category2: "Coussin genoux", item_variant: (c.colors || []).join("/") || "violet", price: Number(c.price) || 0, quantity: 1 }]
+        if (c.mask) it.push({ item_id: "masque", item_name: "Masque de Sommeil 100% Occultant", item_brand: "Atlas Evermore", item_category: "Sommeil", item_category2: "Accessoire", price: MASK_PRICE, quantity: 1 })
+        if (c.housse) it.push({ item_id: "housse", item_name: "Housse de rechange", item_brand: "Atlas Evermore", item_category: "Sommeil", item_category2: "Accessoire", price: HOUSSE_PRICE, quantity: c.housse })
+        if (c.sac) it.push({ item_id: "sac", item_name: "Sac de transport", item_brand: "Atlas Evermore", item_category: "Sommeil", item_category2: "Accessoire", price: SAC_PRICE, quantity: 1 })
+        return it
+    }
+    const track = (ev: string, value: number, items: any[], ga?: string, extra: any = {}, done?: () => void) => {
+        let called = false
+        const fin = () => { if (!called) { called = true; done && done() } }
         try {
             const w = window as any
-            if (typeof w.fbq === "function") w.fbq("track", ev, data)
-            if (ga && typeof w.gtag === "function") w.gtag("event", ga, { currency: "EUR", value: data.value, items: [{ item_id: "genou_" + sel, item_name: productName }] })
+            const eid = extra.eventID || ev + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8)
+            const v = Math.round((Number(value) || 0) * 100) / 100
+            if (typeof w.fbq === "function") w.fbq("track", ev, { value: v, currency: "EUR", content_type: "product", content_name: productName, content_category: "Sommeil > Coussin genoux", content_ids: items.map((i) => i.item_id), contents: items.map((i) => ({ id: i.item_id, quantity: i.quantity, item_price: i.price })), num_items: items.reduce((n, i) => n + (i.quantity || 1), 0) }, { eventID: eid })
+            if (ga && typeof w.gtag === "function") {
+                const p: any = { currency: "EUR", value: v, items, transport_type: "beacon" }
+                if (extra.transaction_id) p.transaction_id = extra.transaction_id
+                if (done) { p.event_callback = fin; p.event_timeout = 1500 }
+                w.gtag("event", ga, p)
+            }
         } catch (e) {}
+        if (done) setTimeout(fin, 1600)
     }
 
     useEffect(() => {
-        try { document.title = "Atlas Evermore | " + productName.replace("™", "") } catch (e) {}
-        track("ViewContent", { value: price1, currency: "EUR", content_ids: ["genou"], content_type: "product" }, "view_item")
+        // Mémorise l'origine (UTM / fbclid / gclid) pour la retrouver au paiement
+        try {
+            const q0 = new URLSearchParams(window.location.search)
+            ;["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id", "fbclid", "gclid"].forEach((k) => { const v = q0.get(k); if (v) localStorage.setItem(k, v) })
+        } catch (e) {}
+        track("ViewContent", price2, cartItems({ ...OFFERS[1], price: price2, colors: ["violet", "violet"] }), "view_item")
+        // Visiteur engagé (30 s sur la page ou 60 % de scroll) : signal pour audiences et optimisation
+        let engaged = false
+        const engage = () => {
+            if (engaged) return
+            engaged = true
+            try { const w = window as any; if (typeof w.fbq === "function") w.fbq("trackCustom", "VisiteurEngage", { content_name: productName }); if (typeof w.gtag === "function") w.gtag("event", "visiteur_engage", { content: "coussin" }) } catch (e) {}
+        }
+        const et = setTimeout(engage, 30000)
+        const onScroll = () => { const h = document.documentElement; if ((h.scrollTop + window.innerHeight) / h.scrollHeight > 0.6) engage() }
+        window.addEventListener("scroll", onScroll, { passive: true })
         const end = new Date(promoEnd).getTime()
         const tick = () => {
             const d = end - Date.now()
@@ -288,22 +321,22 @@ export default function CoussinGenoux(props) {
                 if (!done) {
                     let last: any = {}
                     try { last = JSON.parse(localStorage.getItem("ae_genou_last") || "{}") } catch (e) {}
-                    const w = window as any
                     const value = Number(last.value) || price2
-                    if (typeof w.fbq === "function") w.fbq("track", "Purchase", { value, currency: "EUR", content_ids: ["genou_" + (last.id || "2")], content_type: "product" }, { eventID: sid })
-                    if (typeof w.gtag === "function") w.gtag("event", "purchase", { transaction_id: sid, value, currency: "EUR", items: [{ item_id: "genou_" + (last.id || "2"), item_name: productName }] })
+                    const items = last.items && last.items.length ? last.items : cartItems({ ...OFFERS[1], price: price2, colors: [] })
+                    track("Purchase", value, items, "purchase", { eventID: sid, transaction_id: sid })
                     localStorage.setItem("ae_genou_purchase_" + sid, "1")
                 }
             }
         } catch (e) {}
         const iv = setInterval(tick, 1000)
-        return () => clearInterval(iv)
+        return () => { clearInterval(iv); clearTimeout(et); window.removeEventListener("scroll", onScroll) }
     }, [])
 
     const add = () => {
         setErr("")
-        setCart({ ...off, price, v2: showV2 && v2, mask, housse, sac, colors: colors.slice(0, off.q) })
-        track("AddToCart", { value: price + (mask ? MASK_PRICE : 0), currency: "EUR", content_ids: ["genou_" + off.id], content_type: "product" }, "add_to_cart")
+        const c = { ...off, price, v2: showV2 && v2, mask, housse, sac, colors: colors.slice(0, off.q) }
+        setCart(c)
+        track("AddToCart", cartTotal(c), cartItems(c), "add_to_cart")
     }
 
     const checkout = () => {
@@ -317,14 +350,15 @@ export default function CoussinGenoux(props) {
             const u = new URL(target)
             u.searchParams.set("client_reference_id", `atlas_genou_${key.replace(/_/g, "-")}_${(cart.colors || []).join("-")}`.slice(0, 190))
             const q = new URLSearchParams(window.location.search)
-            ;["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach((k) => {
+            ;["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id"].forEach((k) => {
                 let v = q.get(k)
                 if (!v) try { v = localStorage.getItem(k) } catch (e) {}
                 if (v) u.searchParams.set(k, v.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 150))
             })
-            try { localStorage.setItem("ae_genou_last", JSON.stringify({ id: cart.id, value: cartTotal(cart), colors: cart.colors, ts: Date.now() })) } catch (e) {}
-            track("InitiateCheckout", { value: cartTotal(cart), currency: "EUR", content_ids: ["genou_" + cart.id], num_items: cart.q }, "begin_checkout")
-            setTimeout(() => window.location.assign(u.toString()), 400)
+            const items = cartItems(cart)
+            try { localStorage.setItem("ae_genou_last", JSON.stringify({ id: cart.id, value: cartTotal(cart), colors: cart.colors, items, ts: Date.now() })) } catch (e) {}
+            // Redirection dès que GA4 a reçu begin_checkout (max 1,6 s)
+            track("InitiateCheckout", cartTotal(cart), items, "begin_checkout", {}, () => window.location.assign(u.toString()))
         } catch (e) {
             setErr("Lien de paiement invalide.")
         }
