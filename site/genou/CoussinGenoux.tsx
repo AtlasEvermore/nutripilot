@@ -121,17 +121,17 @@ const FAQ: Record<string, string[][]> = {
 }
 
 const DEFAULT_IMGS = [
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/01-coussin.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/02-sans-avec.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/03-avant-apres.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/04-sangle.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/05-pour-qui.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/06-matin.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/07-comparaison.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/08-respirer.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/09-entretien.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/13-60-nuits.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/14-jambes.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/01-coussin.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/02-sans-avec.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/03-avant-apres.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/04-sangle.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/05-pour-qui.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/06-matin.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/07-comparaison.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/08-respirer.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/09-entretien.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/13-60-nuits.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@597f23c7f04f/site/genou/img/atlas/14-jambes.jpg",
 ]
 const LINK3 = "https://buy.stripe.com/28E00igR0fJ58ua1Pi0sU1k"
 const COLORS = [
@@ -221,7 +221,6 @@ const eur = (n: number) => n.toFixed(2).replace(".", ",") + " €"
 export default function CoussinGenoux(props) {
     const {
         brandName = "ATLAS EVERMORE",
-        productName = "Coussin Genoux Atlas Evermore™",
         image1, image2, image3, image4, image5,
         
         link1 = "", link2 = "", link3 = "",
@@ -234,6 +233,7 @@ export default function CoussinGenoux(props) {
         style,
     } = props
     // Prix fixés ici pour rester identiques aux liens Stripe (ignorent les anciennes valeurs du panneau Framer)
+    const productName = "Coussin Atlas Evermore™"
     const price1 = 39.9, was1 = 79.8, price2 = 59.85, was2 = 79.8, price3 = 79.8, was3 = 119.7
 
     const custom = [image1, image2, image3, image4, image5].map(src).filter(Boolean)
@@ -566,7 +566,7 @@ export default function CoussinGenoux(props) {
 }
 
 addPropertyControls(CoussinGenoux, {
-    productName: { type: ControlType.String, title: "Nom produit", defaultValue: "Coussin Genoux Atlas Evermore™" },
+    productName: { type: ControlType.String, title: "Nom produit", defaultValue: "Coussin Atlas Evermore™" },
     image1: { type: ControlType.ResponsiveImage, title: "Photo 1" },
     image2: { type: ControlType.ResponsiveImage, title: "Photo 2" },
     image3: { type: ControlType.ResponsiveImage, title: "Photo 3" },
