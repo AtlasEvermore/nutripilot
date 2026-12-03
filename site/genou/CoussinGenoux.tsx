@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { addPropertyControls, ControlType } from "framer"
 
 const CSS = `
@@ -18,7 +18,13 @@ const CSS = `
 .gx .buy{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);max-width:1180px;margin:0 auto;padding:clamp(18px,3vw,40px) max(5vw,16px)}
 .gx .gal{position:relative;border-radius:20px;overflow:hidden;background:var(--card);border:1px solid var(--line);aspect-ratio:1/1}
 .gx .gal img,.gx .gal svg{width:100%;height:100%;object-fit:cover;display:block}
-.gx .badge{position:absolute;top:14px;left:14px;background:var(--red);color:#fff;font-weight:800;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.1;text-align:center}
+.gx .track{display:flex;width:100%;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
+.gx .track::-webkit-scrollbar{display:none}
+.gx .track img{flex:0 0 100%;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;scroll-snap-stop:always;user-select:none;-webkit-user-drag:none}
+.gx .nav{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:#111827;font:700 22px/1 Inter,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.18);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.gx .nav.prev{left:10px}.gx .nav.next{right:10px}
+.gx .count{position:absolute;bottom:12px;right:12px;z-index:2;background:rgba(17,24,39,.6);color:#fff;font:600 13px Inter,sans-serif;border-radius:999px;padding:4px 10px;pointer-events:none}
+.gx .badge{position:absolute;z-index:2;top:14px;left:14px;pointer-events:none;background:var(--red);color:#fff;font-weight:800;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.1;text-align:center}
 .gx .thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}.gx .thumbs button{flex:0 0 calc((100% - 40px)/6)}
 .gx .thumbs button{aspect-ratio:1;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:0;overflow:hidden;cursor:pointer}
 .gx .thumbs button[aria-pressed=true]{border-color:var(--green)}
@@ -246,6 +252,52 @@ export default function CoussinGenoux(props) {
     const [sel, setSel] = useState("2")
     const [v2, setV2] = useState(false)
     const [img, setImg] = useState(0)
+    const trackRef = useRef<HTMLDivElement>(null)
+    const thumbsRef = useRef<HTMLDivElement>(null)
+    // Galerie : glisser au doigt / à la souris (scroll-snap), flèches et miniatures synchronisées
+    const go = (i: number) => {
+        const n = imgs.length || 1
+        const j = ((i % n) + n) % n
+        setImg(j)
+        const t = trackRef.current
+        if (t) t.scrollTo({ left: j * t.clientWidth, behavior: "smooth" })
+    }
+    const onTrackScroll = () => {
+        const t = trackRef.current
+        if (!t || !t.clientWidth) return
+        const i = Math.round(t.scrollLeft / t.clientWidth)
+        if (i !== img && i >= 0 && i < imgs.length) setImg(i)
+    }
+    const drag = useRef<{ x: number; l: number; on: boolean; moved: boolean }>({ x: 0, l: 0, on: false, moved: false })
+    const onDown = (e: any) => {
+        const t = trackRef.current
+        if (!t || e.pointerType !== "mouse") return
+        drag.current = { x: e.clientX, l: t.scrollLeft, on: true, moved: false }
+        t.style.scrollSnapType = "none"
+    }
+    const onMove = (e: any) => {
+        const t = trackRef.current, d = drag.current
+        if (!t || !d.on) return
+        const dx = e.clientX - d.x
+        if (Math.abs(dx) > 4) d.moved = true
+        t.scrollLeft = d.l - dx
+    }
+    const onUp = () => {
+        const t = trackRef.current, d = drag.current
+        if (!t || !d.on) return
+        d.on = false
+        t.style.scrollSnapType = ""
+        go(Math.round(t.scrollLeft / t.clientWidth))
+    }
+    useEffect(() => {
+        const th = thumbsRef.current
+        const b = th && (th.children[img] as HTMLElement)
+        if (th && b) {
+            const l = b.offsetLeft - th.offsetLeft, r = l + b.offsetWidth
+            if (l < th.scrollLeft) th.scrollTo({ left: l - 8, behavior: "smooth" })
+            else if (r > th.scrollLeft + th.clientWidth) th.scrollTo({ left: r - th.clientWidth + 8, behavior: "smooth" })
+        }
+    }, [img])
     const [cart, setCart] = useState<any>(null)
     const [tab, setTab] = useState("Produit")
     const [left, setLeft] = useState("")
@@ -399,7 +451,20 @@ export default function CoussinGenoux(props) {
                     <div className="gal">
                         <span className="badge">2e à<br />−50 %</span>
                         {imgs.length ? (
-                            <img src={imgs[img] || imgs[0]} alt={productName} />
+                            <>
+                                <div className="track" ref={trackRef} onScroll={onTrackScroll} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerLeave={onUp}>
+                                    {imgs.map((s, i) => (
+                                        <img key={i} src={s} alt={i === 0 ? productName : `${productName} — photo ${i + 1}`} loading={i < 2 ? "eager" : "lazy"} draggable={false} />
+                                    ))}
+                                </div>
+                                {imgs.length > 1 && (
+                                    <>
+                                        <button type="button" className="nav prev" aria-label="Photo précédente" onClick={() => go(img - 1)}>‹</button>
+                                        <button type="button" className="nav next" aria-label="Photo suivante" onClick={() => go(img + 1)}>›</button>
+                                        <span className="count">{img + 1} / {imgs.length}</span>
+                                    </>
+                                )}
+                            </>
                         ) : (
                             <svg viewBox="0 0 600 600" role="img" aria-label="Coussin entre les genoux d'une personne qui dort sur le côté">
                                 <rect width="600" height="600" fill="#EEF2F6" />
@@ -415,9 +480,9 @@ export default function CoussinGenoux(props) {
                         )}
                     </div>
                     {imgs.length > 1 && (
-                        <div className="thumbs">
+                        <div className="thumbs" ref={thumbsRef}>
                             {imgs.map((s, i) => (
-                                <button key={i} type="button" aria-pressed={i === img} onClick={() => setImg(i)}><img src={s} alt="" /></button>
+                                <button key={i} type="button" aria-label={`Voir la photo ${i + 1}`} aria-pressed={i === img} onClick={() => go(i)}><img src={s} alt="" loading="lazy" /></button>
                             ))}
                         </div>
                     )}
