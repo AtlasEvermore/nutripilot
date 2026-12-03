@@ -77,9 +77,9 @@ export default function QuizGenoux(props) {
         brandName = "ATLAS EVERMORE",
         accent = "#047857",
         accentLight = "#ECFDF5",
-        productUrl = "/coussin-genoux",
         style,
     } = props
+    const productUrl = "/"
 
     const [step, setStep] = useState(0)
     const [ans, setAns] = useState<Record<number, Opt>>({})
@@ -279,7 +279,7 @@ export default function QuizGenoux(props) {
                         </h2>
                         <p style={{ fontSize: 15, color: "#4B5563", lineHeight: 1.6, margin: "0 0 18px" }}>
                             {side
-                                ? `Couché sur le côté sans soutien, le genou du dessus tombe vers le matelas. Le bassin pivote, la colonne se tord, et ${pain} restent sous tension pendant des heures. C'est ce qui vous réveille et vous bloque le matin. La solution ne coûte pas un nouveau matelas : il suffit de garder les genoux séparés et le bassin dans l'axe toute la nuit.`
+                                ? `Couché sur le côté sans soutien, le genou du dessus tombe vers le matelas. Le bassin pivote, la colonne se tord, et la tension s'accumule sur ${pain} pendant des heures. C'est ce qui vous réveille et vous bloque le matin. La solution ne coûte pas un nouveau matelas : il suffit de garder les genoux séparés et le bassin dans l'axe toute la nuit.`
                                 : `Même si vous ne dormez pas surtout sur le côté, la plupart des gens se retrouvent sur le côté une partie de la nuit, et c'est souvent là que la tension s'installe. Garder les genoux séparés et le bassin dans l'axe soulage ${pain} pendant ces heures-là.`}
                         </p>
                         <div style={{ background: "#F8FAFC", border: "1px solid #E2E8F0", borderRadius: 12, padding: "14px 16px", marginBottom: 22, textAlign: "left", fontSize: 13, color: "#334155", display: "flex", flexDirection: "column", gap: 6 }}>
@@ -287,7 +287,7 @@ export default function QuizGenoux(props) {
                             <div><strong>Douleur principale :</strong> {ans[1]?.label}</div>
                             <div><strong>Réveils :</strong> {ans[2]?.label}</div>
                             <div><strong>Depuis :</strong> {ans[3]?.label}</div>
-                            <div style={{ color: accent, fontWeight: 700 }}>Solution recommandée : le coussin genoux à sangle Atlas Evermore</div>
+                            <div style={{ color: accent, fontWeight: 700 }}>Solution recommandée : le Coussin Atlas Evermore™ à sangle</div>
                         </div>
                         <a
                             href={dest()}
@@ -296,7 +296,7 @@ export default function QuizGenoux(props) {
                         >
                             Voir la solution adaptée à mon profil →
                         </a>
-                        <div style={{ marginTop: 12, fontSize: 12, color: "#64748B" }}>Offre du moment : 1 acheté = 1 offert · 30 nuits pour essayer</div>
+                        <div style={{ marginTop: 12, fontSize: 12, color: "#64748B" }}>Offre du moment : 2e coussin à −50 % · 60 nuits pour essayer</div>
                     </div>
                 )}
             </div>
@@ -313,7 +313,7 @@ export default function QuizGenoux(props) {
 
 addPropertyControls(QuizGenoux, {
     brandName: { type: ControlType.String, title: "Marque", defaultValue: "ATLAS EVERMORE" },
-    productUrl: { type: ControlType.String, title: "Page produit", defaultValue: "/coussin-genoux" },
+    productUrl: { type: ControlType.String, title: "Page produit", defaultValue: "/" },
     accent: { type: ControlType.Color, title: "Couleur", defaultValue: "#047857" },
     accentLight: { type: ControlType.Color, title: "Teinte", defaultValue: "#ECFDF5" },
 })
