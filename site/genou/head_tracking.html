@@ -24,8 +24,12 @@
     if(ext){ fbq('init',PX,{external_id:ext}); } else { fbq('init',PX); }
     window.__luneaFb=PX; window.__atlasMetaPage=pg;
     try{performance.setResourceTimingBufferSize(2000);}catch(e){}
-    /* Evento do pixel ja enviado ao Meta nesta pagina? (le as requisicoes facebook.com/tr) */
-    window.__aeFbSent=function(ev){try{return performance.getEntriesByType('resource').some(function(r){return r.name.indexOf('facebook.com/tr')>-1&&r.name.indexOf('ev='+ev+'&')>-1&&r.name.indexOf(PX)>-1;});}catch(e){return false;}};
+    /* Registra os eventos que a UTMify manda ao pixel (IDs de 24 hex) para nao duplicar os nossos */
+    window.__aeFbLog=window.__aeFbLog||[];
+    var rec=function(a){try{if(a&&(a[0]==='track'||a[0]==='trackSingle')){var ev=a[0]==='track'?a[1]:a[2],o=a[0]==='track'?a[3]:a[4];window.__aeFbLog.push({ev:ev,id:(o&&o.eventID)||''});}}catch(e){}};
+    var hook=function(){try{var f=window.fbq;if(!f||f.__aeHooked)return !!(f&&f.__aeHooked);if(typeof f.callMethod!=='function')return false;(f.queue||[]).forEach(function(a){rec(a);});var cm=f.callMethod;f.callMethod=function(){rec(arguments);return cm.apply(this,arguments);};f.__aeHooked=true;return true;}catch(e){return false;}};
+    var tries=0,iv=setInterval(function(){if(hook()||++tries>100)clearInterval(iv);},100);
+    window.__aeFbSent=function(ev){try{return window.__aeFbLog.some(function(x){return x.ev===ev&&/^[0-9a-f]{24}$/.test(x.id);});}catch(e){return false;}};
     setTimeout(function(){ if(!window.__aeFbSent('PageView')) fbq('trackSingle',PX,'PageView',{},{eventID:'pv_'+Date.now()}); },5000);
   }catch(e){}
 })();
