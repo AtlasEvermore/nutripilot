@@ -83,7 +83,8 @@ const CSS = `
 .gx .trust{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;max-width:1180px;margin:0 auto 24px}
 .gx .trust b{display:block}.gx .trust span{font-size:14px;opacity:.75;overflow-wrap:anywhere}
 .gx .sticky{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px;display:none;gap:12px;align-items:center;z-index:50}
-.gx .sticky .cta{margin:0;min-height:48px;font-size:15px}
+.gx .sticky .cta{margin:0;min-height:48px;font-size:15px;flex:1 1 auto}
+.gx .sticky>div{flex:0 0 auto;white-space:nowrap;line-height:1.25}
 .gx .drawer{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;justify-content:flex-end;z-index:60}
 .gx .panel{width:min(420px,100%);background:var(--bg);height:100%;padding:20px;overflow:auto}
 .gx .line{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);margin:6px 0;font-size:14px;background:var(--card)}
