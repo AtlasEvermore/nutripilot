@@ -90,6 +90,14 @@ const CSS = `
 .gx .panel .pb{flex:1 1 auto;overflow:auto;padding:20px 20px 12px;-webkit-overflow-scrolling:touch}
 .gx .panel .pf{flex:0 0 auto;border-top:1px solid var(--line);background:var(--card);padding:12px 20px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 18px rgba(0,0,0,.06)}
 .gx .panel .pf .tot{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:18px}
+.gx .tb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+.gx .tb>div{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 10px;font-size:13px;line-height:1.35}
+.gx .tb svg{flex:0 0 20px;width:20px;height:20px;color:var(--green);margin-top:1px}
+.gx .tb b{display:block;font-weight:700}
+.gx .tb small{color:var(--mut);font-size:12px}
+.gx .pay{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 4px}
+.gx .pay span{font:700 11px/1 Inter,sans-serif;letter-spacing:.02em;border:1px solid #D1D5DB;background:#fff;color:#111827;border-radius:6px;padding:5px 8px}
+.gx .tbn{text-align:center;font-size:12px;color:var(--mut);margin:4px 0 0}
 .gx .ptot{font-size:15px;margin:2px 0 6px;color:var(--ink)}
 .gx .ptot b{color:var(--green)}
 @keyframes aepulse{0%{transform:scale(1)}40%{transform:scale(1.08)}100%{transform:scale(1)}}
@@ -546,6 +554,14 @@ export default function CoussinGenoux(props) {
                         <span><b>🎁 OUI ! Ajouter le Masque de Sommeil 100% Occultant (+{MASK_PRICE}€ au lieu de {MASK_WAS}€)</b><br /><span style={{ fontSize: 13, color: "var(--mut)" }}>Obscurité totale, zéro pression sur les yeux. Idéal pour un sommeil profond. Économisez {MASK_WAS - MASK_PRICE}€.</span></span>
                     </label>
                     <button className="cta" type="button" onClick={add}>AJOUTER AU PANIER · <span key={pageTotal} className="bump">{eur(pageTotal)}</span></button>
+                    <div className="tb" aria-label="Garanties">
+                        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg><span><b>Paiement 100 % sécurisé</b><small>Crypté SSL · Stripe</small></span></div>
+                        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7h11v9H3z" /><path d="M14 10h4l3 3v3h-7z" /><circle cx="7" cy="18" r="2" /><circle cx="17" cy="18" r="2" /></svg><span><b>Livraison suivie offerte</b><small>Numéro de suivi par e-mail</small></span></div>
+                        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg><span><b>60 nuits pour essayer</b><small>Satisfait ou remboursé</small></span></div>
+                        <div><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16v11H8l-4 4z" /></svg><span><b>Service client en français</b><small>Réponse sous 24 h</small></span></div>
+                    </div>
+                    <div className="pay" aria-label="Moyens de paiement"><span>CB</span><span>VISA</span><span>Mastercard</span><span>Apple Pay</span><span>Google Pay</span></div>
+                    <p className="tbn">Droit de rétractation de 14 jours · Paiement traité par Stripe, vos données bancaires ne sont jamais stockées</p>
                     <p className="small">Satisfait ou remboursé · 60 nuits pour essayer</p>
                     <p className="small">{deliveryText}</p>
                     <Note>À valider : délai réel du fournisseur</Note>
@@ -685,7 +701,8 @@ export default function CoussinGenoux(props) {
                             <div className="tot"><span>Total TTC</span><span key={cartTotal(cart)} className="bump">{eur(cartTotal(cart))}</span></div>
                             <button className="cta" type="button" style={{ marginTop: 10 }} onClick={checkout}>PAIEMENT SÉCURISÉ · {eur(cartTotal(cart))} →</button>
                             {err && <p className="small" style={{ color: "var(--red)" }}>{err}</p>}
-                            <p className="small" style={{ margin: "6px 0 0" }}>CB · Visa · Mastercard · Apple Pay · Google Pay (Stripe)</p>
+                            <div className="pay" style={{ margin: "8px 0 2px" }}><span>CB</span><span>VISA</span><span>Mastercard</span><span>Apple Pay</span><span>Google Pay</span></div>
+                            <p className="tbn">🔒 Paiement 100 % sécurisé · Livraison suivie offerte · 60 nuits satisfait ou remboursé</p>
                         </div>
                     </div>
                 </div>
