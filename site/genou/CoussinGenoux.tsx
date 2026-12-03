@@ -19,7 +19,7 @@ const CSS = `
 .gx .gal{position:relative;border-radius:20px;overflow:hidden;background:var(--card);border:1px solid var(--line);aspect-ratio:1/1}
 .gx .gal img,.gx .gal svg{width:100%;height:100%;object-fit:cover;display:block}
 .gx .badge{position:absolute;top:14px;left:14px;background:var(--red);color:#fff;font-weight:800;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.1;text-align:center}
-.gx .thumbs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:10px}
+.gx .thumbs{display:flex;gap:8px;margin-top:10px;overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}.gx .thumbs button{flex:0 0 calc((100% - 40px)/6)}
 .gx .thumbs button{aspect-ratio:1;border:2px solid var(--line);border-radius:10px;background:var(--card);padding:0;overflow:hidden;cursor:pointer}
 .gx .thumbs button[aria-pressed=true]{border-color:var(--green)}
 .gx .thumbs img{width:100%;height:100%;object-fit:cover;display:block}
@@ -103,7 +103,7 @@ const CMP = [
     ["Ne s'aplatit pas", "Mousse haute densité", "S'écrase en quelques semaines"],
     ["Bassin aligné", "Écart calibré", "Trop fin ou trop épais"],
     ["Housse lavable", "Zippée, 40 °C", "Rarement"],
-    ["Essai sans risque", "30 nuits", "Aucun"],
+    ["Essai sans risque", "60 nuits", "Aucun"],
 ]
 const FAQ: Record<string, string[][]> = {
     Produit: [
@@ -115,18 +115,23 @@ const FAQ: Record<string, string[][]> = {
     "Paiement et commande": [["Le paiement est-il sécurisé ?", "Oui, il passe par Stripe : carte bancaire, Visa, Mastercard, Apple Pay, Google Pay."]],
     "Livraison et retours": [
         ["Quels délais ?", "Livraison suivie offerte en France. Le délai estimé s'affiche avant le paiement."],
-        ["Et s'il ne me convient pas ?", "Vous avez 30 nuits pour l'essayer. Écrivez-nous et nous vous remboursons."],
+        ["Et s'il ne me convient pas ?", "Vous avez 60 nuits pour l'essayer. Écrivez-nous et nous vous remboursons."],
     ],
     Contact: [["Comment vous joindre ?", "Par e-mail, réponse sous 24 h ouvrées."]],
 }
 
 const DEFAULT_IMGS = [
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/01-dormez-mieux.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/02-soulage.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/03-mousse.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/04-housse.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/05-positions.jpg",
-    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@99a2f43c8ec5/site/genou/img/fr/06-taille.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/01-coussin.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/02-sans-avec.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/03-avant-apres.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/04-sangle.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/05-pour-qui.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/06-matin.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/07-comparaison.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/08-respirer.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/09-entretien.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/13-60-nuits.jpg",
+    "https://cdn.jsdelivr.net/gh/AtlasEvermore/nutripilot@6f841bb1e575/site/genou/img/atlas/14-jambes.jpg",
 ]
 const LINK3 = "https://buy.stripe.com/28E00igR0fJ58ua1Pi0sU1k"
 const COLORS = [
@@ -140,7 +145,7 @@ const COLORS = [
 ]
 const colorName = (k: string) => (COLORS.find((x) => x.k === k) || COLORS[0]).n
 const LINK1 = "https://buy.stripe.com/5kQbJ06cm2Wjh0GbpS0sU0G"
-const LINK2 = "https://buy.stripe.com/14A8wOgR01SfaCibpS0sU0H"
+const LINK2 = "https://buy.stripe.com/bJedR89oy7czbGm65y0sU1E"
 
 const COMBO: Record<string, string> = {
     "1_1_0_0": "https://buy.stripe.com/7sY4gyeIS68veSy9hK0sU0I",
@@ -154,17 +159,17 @@ const COMBO: Record<string, string> = {
     "1_0_2_1": "https://buy.stripe.com/5kQbJ00S2aoLeSyfG80sU0Q",
     "1_1_1_1": "https://buy.stripe.com/fZufZgasCaoLfWCdy00sU0R",
     "1_1_2_1": "https://buy.stripe.com/fZubJ0cAK1SfeSy0Le0sU0S",
-    "2_1_0_0": "https://buy.stripe.com/dRm00icAKeF139Q79C0sU0T",
-    "2_0_1_0": "https://buy.stripe.com/bJe5kCdEObsP9ye9hK0sU0U",
-    "2_0_2_0": "https://buy.stripe.com/3cI3cufMWfJ54dUeC40sU0V",
-    "2_0_0_1": "https://buy.stripe.com/5kQ00icAKfJ5bGmbpS0sU0W",
-    "2_1_1_0": "https://buy.stripe.com/cNibJ0cAKeF14dU51u0sU0X",
-    "2_1_2_0": "https://buy.stripe.com/4gM14m6cmdAX4dUalO0sU0Y",
-    "2_1_0_1": "https://buy.stripe.com/3cI14m30a2WjaCieC40sU0Z",
-    "2_0_1_1": "https://buy.stripe.com/aFa00i9oyaoL5hYgKc0sU10",
-    "2_0_2_1": "https://buy.stripe.com/6oU6oGcAK7cz25M2Tm0sU11",
-    "2_1_1_1": "https://buy.stripe.com/8x2eVc58iaoL25M8dG0sU12",
-    "2_1_2_1": "https://buy.stripe.com/8x26oG1W60Ob4dUdy00sU13",
+    "2_1_0_0": "https://buy.stripe.com/6oU14m8kufJ511IgKc0sU1O",
+    "2_0_1_0": "https://buy.stripe.com/bJe28qasCdAX11I9hK0sU1G",
+    "2_0_2_0": "https://buy.stripe.com/8x2fZgcAK7czh0G9hK0sU1I",
+    "2_0_0_1": "https://buy.stripe.com/14A7sK0S27cz5hYeC40sU1F",
+    "2_1_1_0": "https://buy.stripe.com/3cI3cugR0fJ54dUfG80sU1Q",
+    "2_1_2_0": "https://buy.stripe.com/eVq9ASbwG40neSy65y0sU1S",
+    "2_1_0_1": "https://buy.stripe.com/3cIbJ0cAK8gD39Q0Le0sU1P",
+    "2_0_1_1": "https://buy.stripe.com/6oU4gyfMW40nfWCbpS0sU1H",
+    "2_0_2_1": "https://buy.stripe.com/5kQcN430absP8ua8dG0sU1J",
+    "2_1_1_1": "https://buy.stripe.com/5kQdR89oyaoL7q6gKc0sU1R",
+    "2_1_2_1": "https://buy.stripe.com/fZubJ058i54r6m265y0sU1T",
     "1_0_3_0": "https://buy.stripe.com/28E9AS9oy40nbGmctW0sU14",
     "1_0_4_0": "https://buy.stripe.com/6oU00i0S2eF139QfG80sU15",
     "1_0_3_1": "https://buy.stripe.com/aFa3cu1W6dAX9yefG80sU16",
@@ -173,14 +178,14 @@ const COMBO: Record<string, string> = {
     "1_1_4_0": "https://buy.stripe.com/3cI8wO1W654r7q6gKc0sU19",
     "1_1_3_1": "https://buy.stripe.com/cNicN46cm40nh0G1Pi0sU1a",
     "1_1_4_1": "https://buy.stripe.com/aFa8wObwGbsPdOuctW0sU1b",
-    "2_0_3_0": "https://buy.stripe.com/14AcN40S2eF17q6eC40sU1c",
-    "2_0_4_0": "https://buy.stripe.com/4gM7sK7gq54rh0G2Tm0sU1d",
-    "2_0_3_1": "https://buy.stripe.com/5kQ9ASasC9kH7q6eC40sU1e",
-    "2_0_4_1": "https://buy.stripe.com/00wcN4eIS8gD6m279C0sU1f",
-    "2_1_3_0": "https://buy.stripe.com/fZu28qbwG1Sf5hY9hK0sU1g",
-    "2_1_4_0": "https://buy.stripe.com/8x28wO0S22Wj5hYdy00sU1h",
-    "2_1_3_1": "https://buy.stripe.com/8x2cN4fMW1Sf39Q79C0sU1i",
-    "2_1_4_1": "https://buy.stripe.com/28EfZg0S268v8ua0Le0sU1j",
+    "2_0_3_0": "https://buy.stripe.com/7sY00i58i9kH8uafG80sU1K",
+    "2_0_4_0": "https://buy.stripe.com/4gMcN46cmcwTfWCeC40sU1M",
+    "2_0_3_1": "https://buy.stripe.com/bJe9AS0S27cz9ye65y0sU1L",
+    "2_0_4_1": "https://buy.stripe.com/9B628q8ku7cz4dUalO0sU1N",
+    "2_1_3_0": "https://buy.stripe.com/aFafZg9oyeF1bGm79C0sU1U",
+    "2_1_4_0": "https://buy.stripe.com/6oU7sKdEOcwT4dUeC40sU1W",
+    "2_1_3_1": "https://buy.stripe.com/fZu14m0S2eF125M8dG0sU1V",
+    "2_1_4_1": "https://buy.stripe.com/fZu8wOeISfJ539QeC40sU1X",
     "3_0_0_1": "https://buy.stripe.com/8x2cN4cAK8gDdOu1Pi0sU1l",
     "3_0_1_0": "https://buy.stripe.com/aFadR830acwTcKqctW0sU1m",
     "3_0_1_1": "https://buy.stripe.com/fZu28qcAKgN98ua9hK0sU1n",
@@ -218,7 +223,7 @@ export default function CoussinGenoux(props) {
         brandName = "ATLAS EVERMORE",
         productName = "Coussin Genoux Atlas Evermore™",
         image1, image2, image3, image4, image5,
-        price1 = 39.9, was1 = 79.8, price2 = 39.9, was2 = 79.8, price3 = 79.8, was3 = 119.7,
+        price1 = 39.9, was1 = 79.8, price2 = 59.85, was2 = 79.8, price3 = 79.8, was3 = 119.7,
         link1 = "", link2 = "", link3 = "",
         showV2 = false, v2Price = 5,
         deliveryText = "Livraison suivie offerte · 5 à 8 jours ouvrés",
@@ -233,7 +238,7 @@ export default function CoussinGenoux(props) {
     const imgs = custom.length ? custom : DEFAULT_IMGS
     const OFFERS = [
         { id: "1", t: "1 coussin", s: "Housse zippée incluse", p: price1, w: was1, q: 1, link: link1 || LINK1 },
-        { id: "2", t: "2 coussins · 1 acheté = 1 offert", s: `${eur(price2 / 2)} le coussin · un pour chaque côté du lit`, p: price2, w: was2, q: 2, link: link2 || LINK2, tag: "Meilleure offre" },
+        { id: "2", t: "2 coussins · 2e à −50 %", s: `${eur(price2 / 2)} le coussin · un pour chaque côté du lit`, p: price2, w: was2, q: 2, link: link2 || LINK2, tag: "Meilleure offre" },
         { id: "3", t: "3 coussins · 2 achetés = 1 offert", s: `${eur(price3 / 3)} le coussin · pour toute la famille`, p: price3, w: was3, q: 3, link: link3 || LINK3 },
     ]
     const [sel, setSel] = useState("2")
@@ -323,7 +328,7 @@ export default function CoussinGenoux(props) {
     }
 
     const Note = ({ children }) => null
-    const promoTxt = left ? `${promoLabel} · 1 acheté = 1 offert · fin dans ${left}` : "1 acheté = 1 offert sur tous nos coussins"
+    const promoTxt = left ? `${promoLabel} · 2e coussin à −50 % · fin dans ${left}` : "2e coussin à −50 %"
 
     return (
         <div className="gx" style={style}>
@@ -342,7 +347,7 @@ export default function CoussinGenoux(props) {
             <section className="buy" id="produit">
                 <div>
                     <div className="gal">
-                        <span className="badge">1 + 1<br />OFFERT</span>
+                        <span className="badge">2e à<br />−50 %</span>
                         {imgs.length ? (
                             <img src={imgs[img] || imgs[0]} alt={productName} />
                         ) : (
@@ -383,7 +388,7 @@ export default function CoussinGenoux(props) {
                     {showV2 && (
                         <label className="v2"><input type="checkbox" checked={v2} onChange={(e) => setV2(e.target.checked)} /><span><b>Version Fraîcheur</b> · housse alvéolée respirante, zip renforcé, sangle améliorée<br /><small style={{ color: "var(--mut)" }}>+{eur(v2Price)} seulement</small></span></label>
                     )}
-                    {left && <div className="bf"><span><b>{promoLabel} :</b> 1 acheté = 1 offert</span><span>Temps restant : <b>{left}</b></span></div>}
+                    {left && <div className="bf"><span><b>{promoLabel} :</b> 2e coussin à −50 %</span><span>Temps restant : <b>{left}</b></span></div>}
                     <div className="offers">
                         {OFFERS.map((o) => (
                             <button key={o.id} type="button" className="offer" aria-pressed={o.id === sel} onClick={() => setSel(o.id)}>
@@ -414,18 +419,18 @@ export default function CoussinGenoux(props) {
                         <span><b>🎁 OUI ! Ajouter le Masque de Sommeil 100% Occultant (+{MASK_PRICE}€ au lieu de {MASK_WAS}€)</b><br /><span style={{ fontSize: 13, color: "var(--mut)" }}>Obscurité totale, zéro pression sur les yeux. Idéal pour un sommeil profond. Économisez {MASK_WAS - MASK_PRICE}€.</span></span>
                     </label>
                     <button className="cta" type="button" onClick={add}>AJOUTER AU PANIER</button>
-                    <p className="small">Satisfait ou remboursé · 30 nuits pour essayer</p>
+                    <p className="small">Satisfait ou remboursé · 60 nuits pour essayer</p>
                     <p className="small">{deliveryText}</p>
                     <Note>À valider : délai réel du fournisseur</Note>
                     <div style={{ marginTop: 14 }}>
                         <details><summary>Caractéristiques</summary><ul><li>Mousse haute densité qui ne s'écrase pas</li><li>Sangle réglable qui le garde entre les genoux</li><li>Housse zippée lavable à 40 °C</li></ul></details>
                         <details><summary>Dimensions et réglages</summary><p>La sangle s'ajuste à toutes les tailles de jambes.</p><Note>À compléter : dimensions de la fiche fournisseur</Note></details>
-                        <details style={{ borderBottom: "1px solid var(--line)" }}><summary>Livraison et retours</summary><p>Livraison suivie offerte en France. 30 nuits pour l'essayer chez vous : s'il ne vous soulage pas, écrivez-nous et nous vous remboursons.</p></details>
+                        <details style={{ borderBottom: "1px solid var(--line)" }}><summary>Livraison et retours</summary><p>Livraison suivie offerte en France. 60 nuits pour l'essayer chez vous : s'il ne vous soulage pas, écrivez-nous et nous vous remboursons.</p></details>
                     </div>
                 </div>
             </section>
 
-            <div className="strip"><span>Nuits sans réveil douloureux</span><span>Colonne alignée toute la nuit</span><span>30 nuits pour essayer</span></div>
+            <div className="strip"><span>Nuits sans réveil douloureux</span><span>Colonne alignée toute la nuit</span><span>60 nuits pour essayer</span></div>
 
 
 
@@ -509,13 +514,13 @@ export default function CoussinGenoux(props) {
                 <div className="trust">
                     <div><b>Livraison suivie offerte</b><span>Partout en France</span></div>
                     <div><b>4,9/5</b><span>Note moyenne de nos clients</span></div>
-                    <div><b>30 nuits pour essayer</b><span>Pas convaincu ? Remboursé</span></div>
+                    <div><b>60 nuits pour essayer</b><span>Pas convaincu ? Remboursé</span></div>
                     <div><b>Service client</b><span>Réponse sous 24 h · {supportEmail}</span></div>
                 </div>
                 <p style={{ textAlign: "center", opacity: 0.6, fontSize: 13, margin: 0 }}>© 2026 Atlas Evermore</p>
             </footer>
 
-            <div className="sticky"><div><b>{eur(price)}</b><div style={{ fontSize: 12, color: "var(--mut)" }}>1 acheté = 1 offert</div></div><button className="cta" type="button" onClick={add}>AJOUTER AU PANIER</button></div>
+            <div className="sticky"><div><b>{eur(price)}</b><div style={{ fontSize: 12, color: "var(--mut)" }}>2e à −50 %</div></div><button className="cta" type="button" onClick={add}>AJOUTER AU PANIER</button></div>
 
             {cart && (
                 <div className="drawer" onClick={(e) => { if (e.target === e.currentTarget) setCart(null) }}>
@@ -567,7 +572,7 @@ addPropertyControls(CoussinGenoux, {
     image5: { type: ControlType.ResponsiveImage, title: "Photo 5" },
     price1: { type: ControlType.Number, title: "Prix 1 coussin", defaultValue: 39.9, step: 0.1 },
     was1: { type: ControlType.Number, title: "Barré 1", defaultValue: 79.8, step: 0.1 },
-    price2: { type: ControlType.Number, title: "Prix 2 coussins", defaultValue: 39.9, step: 0.1 },
+    price2: { type: ControlType.Number, title: "Prix 2 coussins", defaultValue: 59.85, step: 0.1 },
     was2: { type: ControlType.Number, title: "Barré 2", defaultValue: 79.8, step: 0.1 },
     price3: { type: ControlType.Number, title: "Prix 3 coussins", defaultValue: 79.8, step: 0.1 },
     was3: { type: ControlType.Number, title: "Barré 3", defaultValue: 119.7, step: 0.1 },
