@@ -272,8 +272,8 @@ export default function CoussinGenoux(props) {
     const track = (ev: string, value: number, items: any[], ga?: string, extra: any = {}, done?: () => void) => {
         const w = window as any
         // Pixel UTMify actif : il envoie lui-même ViewContent et InitiateCheckout (navigateur + API de Conversions, même eventID).
-        // On n'envoie le nôtre au Meta que s'il n'est pas parti (0,9 s pour IC, 6 s pour ViewContent), pour ne jamais compter deux fois.
-        const utmWait = w.__aeUtmify ? (ev === "InitiateCheckout" ? 900 : ev === "ViewContent" ? 6000 : 0) : 0
+        // On n'envoie le nôtre au Meta que s'il n'est pas parti (0,9 s pour IC, 20 s pour ViewContent), pour ne jamais compter deux fois.
+        const utmWait = w.__aeUtmify ? (ev === "InitiateCheckout" ? 900 : ev === "ViewContent" ? 20000 : 0) : 0
         const utmIc = ev === "InitiateCheckout" && utmWait > 0
         let called = false, gaDone = !done, minDone = !utmIc
         const fin = () => { if (!called && gaDone && minDone) { called = true; done && done() } }
