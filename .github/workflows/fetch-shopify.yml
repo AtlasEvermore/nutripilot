@@ -1,0 +1,33 @@
+name: fetch-shopify-product
+on:
+  push:
+    branches: [anuncios-midia]
+    paths: ['site/genou/img/shopify.txt']
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download product json + images
+        run: |
+          set -e
+          OUT=site/genou/img/cellsius
+          mkdir -p $OUT
+          URL=$(head -1 site/genou/img/shopify.txt)
+          curl -sSL -A "Mozilla/5.0" -o $OUT/product.json "$URL.json"
+          curl -sSL -A "Mozilla/5.0" -o $OUT/page.html "$URL"
+          i=0
+          for u in $(jq -r '.product.images[].src' $OUT/product.json); do
+            i=$((i+1)); n=$(printf "%02d" $i)
+            curl -sSL -A "Mozilla/5.0" -o "$OUT/$n.jpg" "${u%%\?*}?width=1200" || echo "fail $u"
+          done
+          ls -la $OUT
+      - name: Commit
+        run: |
+          git config user.name "atlas-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add site/genou/img/cellsius
+          git commit -m "Fetch partner product images" || echo nothing
+          git push
