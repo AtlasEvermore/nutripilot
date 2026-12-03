@@ -104,7 +104,7 @@ a=load(9); a=tilefill(a,logomask(a,(450,165,675,315),thr=170,dil=13),(330,250,45
 # 13 60 nuits
 a=load(13); a=rectfill(a,(1005,480,1200,705),(0,-235),poisson=False); a=textclean(a,(85,755,720,935),thr=170)
 im=Image.fromarray(a); d=ImageDraw.Draw(im)
-for k,l in enumerate(["Si le coussin genou Atlas Evermore","n'est pas le bon pour vous,","nous vous remboursons","intégralement."]):
+for k,l in enumerate(["Si le Coussin Atlas Evermore","n'est pas le bon pour vous,","nous vous remboursons","intégralement."]):
     d.text((96,762+k*44),l,font=F("Regular",31),fill=(235,236,242))
 save(np.array(im),"13-60-nuits.jpg")
 # 14 lifestyle
