@@ -1,7 +1,7 @@
 <script>
 /* Atlas Evermore - GA4 + Meta Pixel + Pixel UTMify (head).
    UTMify (pixel 6b11a6947ad6ecd658f967f7) envia PageView e InitiateCheckout no navegador + servidor (API de Conversoes) com o mesmo eventID.
-   Para nao duplicar: com a UTMify ativa, este codigo nao manda PageView proprio; se a UTMify nao mandar em 5 s, manda o nosso (reserva). */
+   Para nao duplicar: com a UTMify ativa, este codigo nao manda PageView proprio; se a UTMify nao mandar em 15 s, manda o nosso (reserva). */
 (function(){
   try{
     var h=location.hostname;
@@ -30,7 +30,7 @@
     var hook=function(){try{var f=window.fbq;if(!f||f.__aeHooked)return !!(f&&f.__aeHooked);if(typeof f.callMethod!=='function')return false;(f.queue||[]).forEach(function(a){rec(a);});var cm=f.callMethod;f.callMethod=function(){rec(arguments);return cm.apply(this,arguments);};f.__aeHooked=true;return true;}catch(e){return false;}};
     var tries=0,iv=setInterval(function(){if(hook()||++tries>100)clearInterval(iv);},100);
     window.__aeFbSent=function(ev){try{return window.__aeFbLog.some(function(x){return x.ev===ev&&/^[0-9a-f]{24}$/.test(x.id);});}catch(e){return false;}};
-    setTimeout(function(){ if(!window.__aeFbSent('PageView')) fbq('trackSingle',PX,'PageView',{},{eventID:'pv_'+Date.now()}); },5000);
+    setTimeout(function(){ if(!window.__aeFbSent('PageView')) fbq('trackSingle',PX,'PageView',{},{eventID:'pv_'+Date.now()}); },15000);
   }catch(e){}
 })();
 </script>
