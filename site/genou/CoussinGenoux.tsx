@@ -271,16 +271,17 @@ export default function CoussinGenoux(props) {
     }
     const track = (ev: string, value: number, items: any[], ga?: string, extra: any = {}, done?: () => void) => {
         const w = window as any
-        // Pixel UTMify actif : il envoie lui-même l'InitiateCheckout (navigateur + API de Conversions, même eventID).
-        // On n'envoie le nôtre au Meta que s'il n'est pas parti en 0,9 s (sécurité), pour ne jamais compter deux fois.
-        const utmIc = ev === "InitiateCheckout" && !!w.__aeUtmify
+        // Pixel UTMify actif : il envoie lui-même ViewContent et InitiateCheckout (navigateur + API de Conversions, même eventID).
+        // On n'envoie le nôtre au Meta que s'il n'est pas parti (0,9 s pour IC, 6 s pour ViewContent), pour ne jamais compter deux fois.
+        const utmWait = w.__aeUtmify ? (ev === "InitiateCheckout" ? 900 : ev === "ViewContent" ? 6000 : 0) : 0
+        const utmIc = ev === "InitiateCheckout" && utmWait > 0
         let called = false, gaDone = !done, minDone = !utmIc
         const fin = () => { if (!called && gaDone && minDone) { called = true; done && done() } }
         try {
             const eid = extra.eventID || ev + "_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8)
             const v = Math.round((Number(value) || 0) * 100) / 100
             const fb = () => { if (typeof w.fbq === "function") w.fbq("track", ev, { value: v, currency: "EUR", content_type: "product", content_name: productName, content_category: "Sommeil > Coussin genoux", content_ids: items.map((i) => i.item_id), contents: items.map((i) => ({ id: i.item_id, quantity: i.quantity, item_price: i.price })), num_items: items.reduce((n, i) => n + (i.quantity || 1), 0) }, { eventID: eid }) }
-            if (utmIc) setTimeout(() => { try { if (!(w.__aeFbSent && w.__aeFbSent("InitiateCheckout"))) fb() } catch (e) {} minDone = true; fin() }, 900)
+            if (utmWait) setTimeout(() => { try { if (!(w.__aeFbSent && w.__aeFbSent(ev))) fb() } catch (e) {} minDone = true; fin() }, utmWait)
             else fb()
             if (ga && typeof w.gtag === "function") {
                 const p: any = { currency: "EUR", value: v, items, transport_type: "beacon" }
