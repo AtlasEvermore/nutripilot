@@ -269,6 +269,7 @@ export default function CoussinGenoux(props) {
     }
 
     useEffect(() => {
+        try { document.title = "Atlas Evermore | " + productName.replace("™", "") } catch (e) {}
         track("ViewContent", { value: price1, currency: "EUR", content_ids: ["genou"], content_type: "product" }, "view_item")
         const end = new Date(promoEnd).getTime()
         const tick = () => {
