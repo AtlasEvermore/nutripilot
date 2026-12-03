@@ -78,9 +78,6 @@ def save(a,name): Image.fromarray(a).save(O+name,quality=88)
 # 01 hero
 a=load(1); a=hybfill(a,(605,583,826,690),(0,104))
 im=Image.fromarray(a); d=ImageDraw.Draw(im)
-box=np.array(im)[880:990,90:900]; 
-a2=np.array(im); a2=textclean(a2,(90,890,1120,985),thr=170); im=Image.fromarray(a2); d=ImageDraw.Draw(im)
-d.text((96,905),"Le secret d'un sommeil sans douleur",font=F("SemiBold",46),fill=(245,246,250))
 save(np.array(im),"01-coussin.jpg")
 
 # 02 sans/avec
