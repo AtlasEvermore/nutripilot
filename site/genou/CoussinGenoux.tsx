@@ -223,7 +223,7 @@ export default function CoussinGenoux(props) {
         brandName = "ATLAS EVERMORE",
         productName = "Coussin Genoux Atlas Evermore™",
         image1, image2, image3, image4, image5,
-        price1 = 39.9, was1 = 79.8, price2 = 59.85, was2 = 79.8, price3 = 79.8, was3 = 119.7,
+        
         link1 = "", link2 = "", link3 = "",
         showV2 = false, v2Price = 5,
         deliveryText = "Livraison suivie offerte · 5 à 8 jours ouvrés",
@@ -233,6 +233,8 @@ export default function CoussinGenoux(props) {
         showNotes = true,
         style,
     } = props
+    // Prix fixés ici pour rester identiques aux liens Stripe (ignorent les anciennes valeurs du panneau Framer)
+    const price1 = 39.9, was1 = 79.8, price2 = 59.85, was2 = 79.8, price3 = 79.8, was3 = 119.7
 
     const custom = [image1, image2, image3, image4, image5].map(src).filter(Boolean)
     const imgs = custom.length ? custom : DEFAULT_IMGS
