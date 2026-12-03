@@ -348,8 +348,15 @@ export default function CoussinGenoux(props) {
         }
         try {
             const u = new URL(target)
-            u.searchParams.set("client_reference_id", `atlas_genou_${key.replace(/_/g, "-")}_${(cart.colors || []).join("-")}`.slice(0, 190))
             const q = new URLSearchParams(window.location.search)
+            // client_reference_id au format UTMify (source__medium__campaign__content__term, IDs après le dernier "|")
+            // suivi de la commande (offre + couleurs) pour la préparation des colis
+            const utm = (k: string) => { let v = q.get(k); if (!v) try { v = localStorage.getItem(k) } catch (e) {} return v || "" }
+            const pick = (v: string) => { if (!v) return ""; const t = v.split("::")[0]; return (t.includes("|") ? t.substring(t.lastIndexOf("|") + 1) : t).replace(/[^A-Za-z0-9_-]/g, "") }
+            const order = `ae-${key.replace(/_/g, "-")}-${(cart.colors || []).join("-")}`
+            const parts = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].map((k) => pick(utm(k)).slice(0, 34))
+            const ref = parts.some((p) => p) ? `${parts.join("__").slice(0, 196 - order.length)}__${order}` : `atlas_genou_${key.replace(/_/g, "-")}_${(cart.colors || []).join("-")}`
+            u.searchParams.set("client_reference_id", ref.slice(0, 200))
             ;["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "utm_id"].forEach((k) => {
                 let v = q.get(k)
                 if (!v) try { v = localStorage.getItem(k) } catch (e) {}
