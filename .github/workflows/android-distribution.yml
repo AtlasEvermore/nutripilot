@@ -1,0 +1,85 @@
+# Manual artifact generation only: signed Android App Bundle (.aab) for Google Play.
+# No Play Console upload, release or backend deploy. The owner uploads the .aab in the Play Console.
+# Signing material lives only in the protected "android-signing" environment secrets:
+#   ANDROID_UPLOAD_KEYSTORE_BASE64, ANDROID_UPLOAD_KEYSTORE_PASSWORD, ANDROID_UPLOAD_KEY_ALIAS, ANDROID_UPLOAD_KEY_PASSWORD
+name: Android signed bundle
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: 'Exact reviewed main commit (40-character SHA)'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: android-distribution
+  cancel-in-progress: false
+jobs:
+  aab:
+    if: github.event.repository.private == false && github.ref == 'refs/heads/main' && inputs.revision == github.sha
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: android-signing
+    defaults:
+      run:
+        working-directory: native
+    env:
+      APP_VERSION: '18.3.0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Pin the reviewed revision and a rising version code
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "BUILD_NUMBER=$((GITHUB_RUN_NUMBER * 100 + GITHUB_RUN_ATTEMPT + 1000))" >> "$GITHUB_ENV"
+      - name: Prepare the native app before loading signing credentials
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm test
+          npx cap add android
+          npm run assets
+          npx cap sync android
+          node scripts/configure-native.mjs --platform android
+          node scripts/configure-native.mjs --check --platform android
+      - name: Build the release bundle
+        run: cd android && ./gradlew --no-daemon --max-workers=2 bundleRelease
+      - name: Sign with the upload key (credentials only in this step)
+        env:
+          KS_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for v in KS_B64 KS_PASS KEY_ALIAS KEY_PASS; do test -n "${!v}" || { echo "Missing signing secret $v in the android-signing environment"; exit 1; }; done
+          ks="$RUNNER_TEMP/upload.jks"
+          umask 077
+          printf '%s' "$KS_B64" | base64 -d > "$ks"
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          out="$RUNNER_TEMP/NutriPilot-${APP_VERSION}-${BUILD_NUMBER}.aab"
+          cp "$aab" "$out"
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$ks" -storepass:env KS_PASS -keypass:env KEY_PASS "$out" "$KEY_ALIAS" > /dev/null
+          jarsigner -verify "$out" > /dev/null
+          rm -f "$ks"
+          mkdir -p dist && mv "$out" dist/
+          (cd dist && sha256sum *.aab > checksums.txt)
+          echo "Signed bundle: NutriPilot ${APP_VERSION} (versionCode ${BUILD_NUMBER})" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nutripilot-android-aab-${{ github.sha }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            native/dist/*.aab
+            native/dist/checksums.txt
