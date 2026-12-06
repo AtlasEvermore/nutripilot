@@ -1273,6 +1273,12 @@ function captureUtms() {
     if (params.get(key)) state.utms[key] = params.get(key);
   }
   if (params.get('paid') === '1') route = 'access';
+  // Campaign links can open straight in the ad's language (?lang=fr) and country (?country=FR), without the
+  // mandatory language screen. A language or country the person already chose is always kept; the selectors stay available.
+  const linkLang = String(params.get('lang') || params.get('hl') || '').slice(0, 2).toLowerCase();
+  if (!state.lang && LANGS.some(([code]) => code === linkLang)) state.lang = linkLang;
+  const linkCountry = String(params.get('country') || params.get('pays') || '').toUpperCase();
+  if (!state.country && /^[A-Z]{2}$/.test(linkCountry) && countryCurrency(linkCountry)) state.country = linkCountry;
   // Ad links open the app on one niche: ?foco=emagrecimento | menopausa | receitas | treino (any language).
   const f = focusFromSlug(params.get('foco') || params.get('focus') || params.get('f') || '');
   if (f) { state.focus = f; if (!state.profile.track || !state.basicsDone) state.profile.track = FOCI[f].track; selectedTier = ''; }
