@@ -2243,10 +2243,14 @@ function initPick9() {
   }, true);
 }
 
+const STORE_APPLE_LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.9zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>';
 function helloScreen() {
-  const fk = ''; // owner decision 25/11: the entry title is fixed for everyone (ad links included)
+  const fk = ''; // owner decision 06/12 (France audit): the entry title is fixed for everyone (ad links included)
   const f = FOCI[fk];
-  const title = f ? f.title : 'Vous n’avez pas besoin d’un régime de plus. Vous avez besoin d’un système.';
+  const title = f ? f.title : 'Votre journée change. Votre plan s’adapte.';
+  // iPhone/iPad visitors in the browser can go straight to the App Store; inside the store apps it would make no sense.
+  const iosWeb = !STORE_PLATFORM && /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const appStore = config.appStoreUrl || 'https://apps.apple.com/app/id6826838334';
   const sub = f ? f.sub : 'Des régimes qui ne tiennent pas, des entraînements abandonnés, des nuits trop courtes, la ménopause qui change tout. Le problème n’a jamais été vous : il manquait que tout fonctionne ensemble. NutriPilot est l’écosystème santé qui relie alimentation, recettes, scanner, entraînement, ménopause 40+, vitamines, compléments, sommeil et coach en un seul endroit.';
   return `<div class="hello ${f ? f.tone : ''}">
     <div class="hello-top">${logo()}<div class="hello-top-actions">${appearanceControls()}${loginLink('Se connecter')}</div></div>
@@ -2259,6 +2263,7 @@ function helloScreen() {
     ${helloAll(fk)}
     <div class="hello-cta">
       <button class="btn btn-lime btn-wide btn-xl" data-hello-start>${L('Créer mon programme')}</button>
+      ${iosWeb ? `<a class="store-btn hello-store" href="${esc(appStore)}" target="_blank" rel="noopener">${STORE_APPLE_LOGO}<span><small>${L('Télécharger sur')}</small><b>App Store</b></span></a>` : ''}
       <p>${L('Nutrition, entraînement et bien-être, dans une seule app.')}</p>
     </div>
     <div class="hello-trust">${[['fork', `${ALL_RECIPES.length}`, L('recettes')], ['dumbbell', `${Object.keys(EXERCISES).length}`, L('exercices')], ['globe', `${LANGS.length}`, L('langues')]].map(([ico, n, l]) => `<div>${icon(ico)}<b>${n}</b><span>${l}</span></div>`).join('')}</div>

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "586b4cb921252e4e383885be36dd989db0b63fa4",
+  "applicationTree": "e3733193c4ea87ff1db30dc01d504f756d070713",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-06T23:48:04Z",
+        "verifiedAt": "2026-12-07T01:07:41Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-06.md: árvore 586b4cb921252e4e383885be36dd989db0b63fa4 (links de campanha ?lang=/?country=; somente interface): PR #86 — CI regression e Clean browser acceptance aprovados; npm run check e npm test (102 de 103; o teste Postgres requer o pacote pg, aprovado na CI)."
+          "release/PREPARE_EVIDENCE_2026-12-06.md: árvore e3733193c4ea87ff1db30dc01d504f756d070713 (título da primeira tela e selo da App Store; somente interface, aprovado pelo proprietário): npm run check e npm test (102 de 103; o teste Postgres requer o pacote pg) aprovados; CI regression e Clean browser acceptance exigidas antes do deploy."
         ]
       },
       "expiry_alert": {

@@ -1,4 +1,4 @@
-const CACHE = 'nutripilot-v88-20261206-campaign-lang';
+const CACHE = 'nutripilot-v89-20261206-hello-title';
 const CORE = ['/', '/index.html', '/styles.css', '/app.js', '/i18n-launch.js', '/food.js', '/progress-xp.js', '/exercises.js', '/icon.svg', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/fonts/bricolage.woff', '/fonts/figtree.woff', '/fonts/orbitron.woff2'];
 
 self.addEventListener('install', (event) => {
