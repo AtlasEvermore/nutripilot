@@ -192,7 +192,7 @@ test('Startup preserves saved credentials after temporary failures and clears th
     const ctx = vm.createContext({
       state: { premium: true, accessToken: 'saved-test-session', subscriptionPlan: 'complete_annual', premiumEmail: 'test@example.invalid', profile: {}, lastOpen: '' },
       config: {}, location: { hash: '#app' }, route: 'app', navigator: {}, window: {}, AbortSignal,
-      captureUtms() {}, nativeKitStart() {}, NativeBilling: { start() {} }, guardRoute() {},
+      captureUtms() {}, autoLang() {}, nativeKitStart() {}, NativeBilling: { start() {} }, guardRoute() {},
       todayKey: () => '2026-10-26', saveState() {}, loadDict: async () => {}, lang: () => 'en',
       render() {}, startReminderLoop() {}, reviewMoment() {}, setTimeout() {},
       fetch: async (url, options = {}) => {
@@ -337,4 +337,36 @@ test('A paused provider never advertises a leftover guest scan allowance',()=>{
 
 test('Focus descriptors retain link elements rather than confusing their native origin/hash properties with metadata',()=>{
  const ctx=vm.createContext({CSS:{escape:s=>s},location:{hash:'#settings'}});load(ctx,'overlayFocusDescriptor');const link={id:'privacy-link',origin:'https://example.invalid',hash:'#privacy'};const descriptor=ctx.overlayFocusDescriptor(link);assert.equal(descriptor.origin,link);assert.equal(descriptor.hash,'#settings');assert.equal(descriptor.selector,'#privacy-link');assert.equal(ctx.overlayFocusDescriptor(descriptor),descriptor);
+});
+
+test('The language is automatic: preferred languages first, the country next, and a choice the person made is kept', () => {
+  const run = ({ languages, country = '', platform = '', saved = {} }) => {
+    const stored = {};
+    const ctx = vm.createContext({
+      state: { ...saved }, navigator: { languages, language: languages[0] }, STORE_PLATFORM: platform,
+      I18N: Object.fromEntries(['fr', 'en', 'es', 'pt', 'de', 'it', 'nl', 'pl', 'tr', 'ja', 'ko', 'zh', 'ar', 'id'].map(c => [c, {}])),
+      detectCountry: () => country, localStorage: { setItem: (k, v) => { stored[k] = JSON.parse(v); } },
+    });
+    const cc = source.indexOf('const CC_LANG = {'); vm.runInContext(source.slice(cc, source.indexOf('\n};', cc) + 3), ctx);
+    load(ctx, 'detectLang'); load(ctx, 'autoLang');
+    ctx.autoLang();
+    return { lang: ctx.state.lang, auto: ctx.state.langAuto, stored: stored.nutripilot_v7, updatedAt: ctx.state.updatedAt };
+  };
+  assert.equal(run({ languages: ['pt-BR', 'en'] }).lang, 'pt');
+  assert.equal(run({ languages: ['fr-FR'] }).lang, 'fr');
+  assert.equal(run({ languages: ['sv-SE', 'de-DE'] }).lang, 'de', 'first supported preference');
+  assert.equal(run({ languages: ['zh-Hant-TW'] }).lang, 'zh');
+  assert.equal(run({ languages: ['sv-SE'], country: 'BR' }).lang, 'pt', 'unsupported language falls back to the country');
+  assert.equal(run({ languages: ['sv-SE'], country: 'SE' }).lang, 'en', 'and then to English');
+  assert.equal(run({ languages: ['en-US'], country: 'US' }).lang, 'en');
+  // An iPhone app that does not declare its languages is always told English: the country decides there.
+  assert.equal(run({ languages: ['en-US'], country: 'BR', platform: 'ios' }).lang, 'pt');
+  assert.equal(run({ languages: ['en-US'], country: 'FR', platform: 'ios' }).lang, 'fr');
+  assert.equal(run({ languages: ['en-US'], country: 'GB', platform: 'ios' }).lang, 'en');
+  assert.equal(run({ languages: ['pt-BR'], country: 'BR', platform: 'ios' }).lang, 'pt');
+  assert.equal(run({ languages: ['en-US'], country: 'BR', platform: 'android' }).lang, 'en', 'Android reports the real language');
+  const first = run({ languages: ['pt-BR'] });
+  assert.equal(first.auto, true); assert.equal(first.stored.lang, 'pt'); assert.equal(first.updatedAt, undefined, 'never looks newer than the server copy');
+  assert.equal(run({ languages: ['pt-BR'], saved: { lang: 'fr' } }).lang, 'fr', 'a language the person chose is kept');
+  assert.equal(run({ languages: ['pt-BR'], saved: { lang: 'fr', langAuto: true } }).lang, 'pt', 'an automatic language follows the device');
 });

@@ -25,15 +25,25 @@ async function healthyScreen(page, route) {
   expect(overflow, `${route}: primary layout stays within the viewport`).toBe(false);
 }
 
-test('First launch selects a language and continues without a fabricated trial offer', async ({ page }) => {
+test.describe('First launch on a phone in Portuguese', () => {
+test.use({ locale: 'pt-BR' });
+test('First launch opens in the device language, with no language screen and no fabricated trial offer', async ({ page }) => {
   const errors = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/');
-  await page.locator('[data-lang="pt"]').click();
-  await expect(page.locator('[data-lang="pt"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('.welcome-cta [data-lang-ok]').click();
   await expect(page.locator('.hello-cta')).toBeVisible();
+  await expect(page.locator('.lang-card')).toHaveCount(0);
+  await expect(page.locator('html')).toHaveAttribute('lang', 'pt');
+  await expect(page.locator('.hello-cta')).toContainText('Criar meu programa');
   await expect(page.locator('.hello-cta')).not.toContainText(/\d+\s+dias.*(?:teste|grátis)/i);
+  // The language button still lets the person choose, and that choice is kept.
+  await page.locator('.lang-chip').first().click();
+  await page.locator('[data-lang="en"]').click();
+  await page.locator('.welcome-cta [data-lang-ok]').click();
+  await expect(page.locator('.hello-cta')).toContainText('Create my programme');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
   expect(errors).toEqual([]);
+});
 });
 
 for (const language of ['pt', 'en', 'fr', 'ar']) {
