@@ -1397,6 +1397,7 @@ function routeAllowed() {
 
 async function init() {
   captureUtms();
+  autoLang();
   let webAuth = null;
   if (location.hash.startsWith('#np-auth=')) {
     try { webAuth = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(9).replace(/-/g, '+').replace(/_/g, '/'))))); } catch {}
@@ -1846,9 +1847,39 @@ function lang() {
 function t(key) {
   return I18N[lang()]?.[key] ?? I18N.fr[key] ?? key;
 }
+// Main language of a country, for the fallback below (ambiguous countries such as BE, CH or CA are left out).
+const CC_LANG = {
+  BR: 'pt', PT: 'pt', AO: 'pt', MZ: 'pt',
+  FR: 'fr', MC: 'fr', LU: 'fr', GP: 'fr', MQ: 'fr', GF: 'fr', RE: 'fr', YT: 'fr', PM: 'fr', BL: 'fr', MF: 'fr',
+  ES: 'es', MX: 'es', AR: 'es', CO: 'es', CL: 'es', PE: 'es', VE: 'es', EC: 'es', BO: 'es', PY: 'es', UY: 'es', CR: 'es', PA: 'es', DO: 'es', GT: 'es', HN: 'es', SV: 'es', NI: 'es', PR: 'es',
+  DE: 'de', AT: 'de', LI: 'de', IT: 'it', SM: 'it', VA: 'it', NL: 'nl', PL: 'pl', TR: 'tr',
+  JP: 'ja', KR: 'ko', CN: 'zh', TW: 'zh', HK: 'zh', SA: 'ar', AE: 'ar', EG: 'ar', QA: 'ar', KW: 'ar', BH: 'ar', OM: 'ar', JO: 'ar', ID: 'id',
+};
+// The person's language, automatically: the first of their preferred languages that NutriPilot speaks
+// (pt-BR → pt, zh-Hant → zh…), otherwise the main language of their country, otherwise English.
 function detectLang() {
-  const code = String(navigator.language || 'fr').slice(0, 2).toLowerCase();
-  return I18N[code] ? code : 'en';
+  const prefs = navigator.languages?.length ? navigator.languages : [navigator.language || ''];
+  for (const pref of prefs) {
+    const code = String(pref || '').slice(0, 2).toLowerCase();
+    if (!I18N[code]) continue;
+    // iPhone app builds that do not declare their languages are told "English" whatever the phone's language:
+    // there, English only counts when the person's country does not point to another language.
+    if (code === 'en' && STORE_PLATFORM === 'ios') break;
+    return code;
+  }
+  return CC_LANG[detectCountry()] || 'en';
+}
+
+// No mandatory language screen: the app opens in the person's language and follows it while they have not
+// chosen one themselves (the language button stays available everywhere).
+function autoLang() {
+  if (state.lang && !state.langAuto) return;
+  const auto = detectLang();
+  if (state.lang === auto) return;
+  state.lang = auto;
+  state.langAuto = true;
+  // Stored without touching updatedAt: a first-launch default must never look newer than the account's saved state.
+  try { localStorage.setItem('nutripilot_v7', JSON.stringify(state)); } catch {}
 }
 
 let pendingLang = '';
@@ -10344,6 +10375,7 @@ function bind() {
       if (pendingLang !== code) return; // another language was tapped meanwhile
       if (!ok) { pendingLang = ''; return toast('Connexion nécessaire pour télécharger cette langue.'); }
       state.lang = code;
+      state.langAuto = false;
       saveState();
       track('SelectLanguage', { lang: code });
       return render();
@@ -10358,6 +10390,7 @@ function bind() {
         saveState();
         track('SelectLanguage', { lang: code });
       }
+      if (state.langAuto) { state.langAuto = false; saveState(false, { touch: false }); }
       pendingLang = '';
       const next = langNext && !['lang', 'basics', 'saving'].includes(langNext) ? langNext : '';
       langNext = '';
