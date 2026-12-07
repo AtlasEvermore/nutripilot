@@ -69,8 +69,6 @@ const IOS_KEYS = {
     FBSDKAutoLogProductImprovementEnabled: false,
   } : {}),
 };
-// Languages the app really ships (LANGS in the web app), as Apple localization identifiers.
-const IOS_LOCALIZATIONS = ['fr', 'en', 'es', 'pt-BR', 'de', 'it', 'nl', 'pl', 'tr', 'ja', 'ko', 'zh-Hans', 'ar', 'id'];
 const plistValue = (v) => (typeof v === 'boolean' ? `<${v}/>` : `<string>${v}</string>`);
 const hasIos = edit(plist, (xml) => {
   let out = xml;
@@ -84,12 +82,6 @@ const hasIos = edit(plist, (xml) => {
   const orientationKey = /<key>UISupportedInterfaceOrientations<\/key>\s*<array>[\s\S]*?<\/array>/;
   if (orientationKey.test(out)) out = out.replace(orientationKey, `<key>UISupportedInterfaceOrientations</key>\n\t${orientations}`);
   else out = out.replace(/<\/dict>\s*<\/plist>\s*$/, `\t<key>UISupportedInterfaceOrientations</key>\n\t${orientations}\n</dict>\n</plist>\n`);
-  // The interface is translated on the server (14 languages), not in .lproj folders: without this list iOS and
-  // the App Store treat the app as English-only (Apple QA1828). Keep it in sync with LANGS in app.js.
-  const locs = `<array>\n${IOS_LOCALIZATIONS.map((l) => `\t\t<string>${l}</string>`).join('\n')}\n\t</array>`;
-  const locKey = /<key>CFBundleLocalizations<\/key>\s*<array>[\s\S]*?<\/array>/;
-  if (locKey.test(out)) out = out.replace(locKey, `<key>CFBundleLocalizations</key>\n\t${locs}`);
-  else out = out.replace(/<\/dict>\s*<\/plist>\s*$/, `\t<key>CFBundleLocalizations</key>\n\t${locs}\n</dict>\n</plist>\n`);
   // App-Bound Domains: lets the service worker run inside the iPhone app (instant start, works offline).
   if (!out.includes('<key>WKAppBoundDomains</key>')) out = out.replace(/<\/dict>\s*<\/plist>\s*$/, '\t<key>WKAppBoundDomains</key>\n\t<array>\n\t\t<string>app.atlasevermore.com</string>\n\t</array>\n</dict>\n</plist>\n');
   // SKAdNetwork: Meta's ad-network ids, so iOS can attribute installs even when tracking is refused.
