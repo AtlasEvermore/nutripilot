@@ -4611,3 +4611,6 @@ html.cosmos[data-appearance=day] .hp-restore{border-color:#c6d8e0;background:#ff
 .drawer-account .ico{width:16px;height:16px;flex:none}
 .drawer-account .link-btn{display:inline-flex;align-items:center;gap:8px;flex:none;min-height:40px;padding:0 4px;font-weight:700;font-size:13px;color:inherit}
 .drawer-account > .link-btn:only-child{width:100%;justify-content:center}
+
+/* France audit (06/12): App Store badge under the first-screen CTA, iPhone/iPad visitors on the web only. */
+.hello-cta .hello-store{justify-content:center;width:100%;margin:10px 0 0;box-sizing:border-box}
