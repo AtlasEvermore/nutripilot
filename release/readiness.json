@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "18.1.0",
-  "applicationTree": "ed476572c6e3d614aad61e59237e61ce9880cee2",
+  "applicationTree": "586b4cb921252e4e383885be36dd989db0b63fa4",
   "channels": [
     "ios"
   ],
@@ -73,10 +73,10 @@
       },
       "ci_gate_prepared": {
         "status": "verified",
-        "verifiedAt": "2026-12-02T11:19:31Z",
+        "verifiedAt": "2026-12-06T23:48:04Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-02.md: árvore ed476572c6e3d614aad61e59237e61ce9880cee2 (conta e e-mail; somente interface): npm run check, npm test (103) e 90 testes de navegador Chromium aprovados."
+          "release/PREPARE_EVIDENCE_2026-12-06.md: árvore 586b4cb921252e4e383885be36dd989db0b63fa4 (links de campanha ?lang=/?country=; somente interface): PR #86 — CI regression e Clean browser acceptance aprovados; npm run check e npm test (102 de 103; o teste Postgres requer o pacote pg, aprovado na CI)."
         ]
       },
       "expiry_alert": {
@@ -97,10 +97,10 @@
       },
       "ios_artifact": {
         "status": "verified",
-        "verifiedAt": "2026-12-01T22:53:02Z",
+        "verifiedAt": "2026-12-06T23:48:24Z",
         "verifiedBy": "development-agent",
         "evidence": [
-          "release/PREPARE_EVIDENCE_2026-12-01.md: iOS signed artifact run 46519904879 succeeded on 0a9d7ed, whose native tree f457b1cc equals the candidate native tree; native unchanged since; build not re-downloaded"
+          "release/PREPARE_EVIDENCE_2026-12-06.md: iOS signed artifact run 46519904879 succeeded on 0a9d7ed, whose native tree f457b1cc equals the candidate native tree (re-checked with git rev-parse); native unchanged; build not re-downloaded"
         ]
       },
       "android_configuration": {
